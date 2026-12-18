@@ -1165,6 +1165,7 @@
   "licensePill.okOffline.label": "Licens OK · uden net",
   "licensePill.okOffline.tooltip": "Molio kunne ikke nås. Licensen gælder ud fra det seneste tjek. Klik for at se status.",
   "licensePill.okOldCheck.tooltip": "Licensen er godkendt af Molios gamle licenstjek, som Molio er ved at lukke. Log ind hos Molio nu, så du ikke mister adgangen: Indstillinger › Forbindelser.",
+  "licensePill.okViaGlasshouse.tooltip": "Adgang via Glasshouse. Log ind hos Molio, når du har fået det nye login: Indstillinger › Forbindelser.",
   "licenseDialog.close": "Luk",
   "licenseDialog.check": "Tjek nu",
   "licenseDialog.check.busy": "Tjekker…",
