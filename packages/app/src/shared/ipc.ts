@@ -1994,7 +1994,9 @@ export type GetMolioReferencelistResult =
  *    user until then (7 days). With `offline`: Molio could not be
  *    reached, and the last yes carries the user. With `oldCheck`
  *    (card 222 addendum, temporary): the old licence lookup let the
- *    user in; they must log in to Molio before Molio closes it.
+ *    user in; they must log in to Molio before Molio closes it. With
+ *    `viaGlasshouse` (card 255, temporary): Molio did not say yes, and
+ *    the Glasshouse sign-in let the user in during Molio's transition.
  *  - `provisional` — Task 141: we could NOT ask Molio (its server
  *    returned 5xx), so the user is let in on a 60-minute lease that
  *    renews for as long as Molio keeps failing. `since` is when the
@@ -2011,7 +2013,14 @@ export type GetMolioReferencelistResult =
  *    last question got no answer.
  */
 export type LicenseStatus =
-  | { kind: "ok"; graceUntil?: number; offline?: boolean; oldCheck?: boolean }
+  | {
+      kind: "ok";
+      graceUntil?: number;
+      offline?: boolean;
+      oldCheck?: boolean;
+      /** Card 255: let in through Glasshouse during Molio's transition. */
+      viaGlasshouse?: boolean;
+    }
   | { kind: "provisional"; since: number }
   | { kind: "no-license" }
   | { kind: "login-required" }
@@ -2067,6 +2076,9 @@ export interface MolioAccountView {
   /** Card 250 — the last licence answer, read locally: a fresh yes, a
    *  provisional lease or a yes within the grace is `ok`. */
   licence: "ok" | "no-license" | "unknown";
+  /** Card 255: access through Glasshouse is still open (Molio's
+   *  transition); "Kom i gang" offers it only then. */
+  glasshouseAccessOpen: boolean;
   /** Names of the person's licences that give access to bskriver. */
   licenceNames: string[];
 }

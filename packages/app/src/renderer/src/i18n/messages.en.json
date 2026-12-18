@@ -1165,6 +1165,7 @@
   "licensePill.okOffline.label": "License OK · offline",
   "licensePill.okOffline.tooltip": "Molio could not be reached. The licence holds from the last check. Click to see status.",
   "licensePill.okOldCheck.tooltip": "Your licence was approved by Molio's old licence check, which Molio is closing. Log in to Molio now so you keep access: Settings › Connections.",
+  "licensePill.okViaGlasshouse.tooltip": "Access through Glasshouse. Log in to Molio once you have the new login: Settings › Connections.",
   "licenseDialog.close": "Close",
   "licenseDialog.check": "Check now",
   "licenseDialog.check.busy": "Checking…",
