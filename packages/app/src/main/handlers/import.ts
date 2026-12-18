@@ -33,21 +33,22 @@
 import { ipcMain } from "electron";
 
 import {
-  fillEmptyWorkSpec,
   getImportPrecheck,
   importFromMoliospec,
   openMoliospec,
   readMoliospec,
+  readWorkSpecSections,
+  workSpecMolioLinks,
 } from "@molio2-editor/core";
 import {
   Channels,
   type ContractInfo,
-  type FillEmptyWorkSpecRequest,
-  type FillEmptyWorkSpecResult,
   type ImportApplyRequest,
   type ImportApplyResult,
   type ImportPrecheckRequest,
   type ImportPrecheckResult,
+  type ReadFillSectionsRequest,
+  type ReadFillSectionsResult,
   type ReadImportSourceRequest,
   type ReadImportSourceResult,
 } from "../../shared/ipc.js";
@@ -221,73 +222,76 @@ ipcMain.handle(
 );
 
 /* ------------------------------------------------------------------ */
-/*  SPLIT-Merge (#248) — fillEmptyWorkSpec                            */
+/*  Card 239 — readFillSections                                       */
 /* ------------------------------------------------------------------ */
 
 /**
- * Surgical alternative to `importApply` that only copies sections
- * (no BDBs, no control plans, no metadata) from a chosen source
- * work area into an empty target work area. Same on-disk + mtime
- * pattern as importApply so the editor's reload-detection picks
- * up the change naturally.
+ * Read the sections of one work area in a source file, so the editor
+ * can stage them as an unsaved fill of an empty work area. Read-only:
+ * nothing is written here; the sections reach the open file with the
+ * user's next Save (core `applyEdits`, edit `fillWorkSpec`).
  *
- * The actual section copy + empty-target enforcement lives in
- * core (`fillEmptyWorkSpec`); this handler only wires it to IPC
- * and handles open/close + mtime book-keeping.
+ * Without `sourceWorkSpecId` the source must hold exactly one work
+ * area (a Molio standard does); with more, the answer is `pick`.
  */
 ipcMain.handle(
-  Channels.fillEmptyWorkSpec,
+  Channels.readFillSections,
   async (
     _event,
-    req: FillEmptyWorkSpecRequest,
-  ): Promise<FillEmptyWorkSpecResult> => {
+    req: ReadFillSectionsRequest,
+  ): Promise<ReadFillSectionsResult> => {
     // Task 106: main does not trust a path from the renderer.
     assertMoliospecPath(req.sourcePath, "sourcePath");
-    assertMoliospecPath(req.path);
-    console.log("[main] fillEmptyWorkSpec:", {
-      source: req.sourcePath,
-      target: req.path,
-      sourceWsId: req.sourceWorkSpecId,
-      targetWsId: req.targetWorkSpecId,
-    });
-    const pre = await preflight(req.path, req.storedMtimeMs, req.force);
-    if (pre) return pre;
-    const srcExists = await safeMtimeMs(req.sourcePath);
-    if (srcExists === null) return { kind: "source-missing" };
-
-    let tgt: Awaited<ReturnType<typeof openMoliospec>> | null = null;
+    if (
+      req.sourceWorkSpecId !== undefined &&
+      !Number.isInteger(req.sourceWorkSpecId)
+    ) {
+      throw new Error("sourceWorkSpecId must be an integer.");
+    }
+    console.log("[main] readFillSections:", req.sourcePath);
+    if ((await safeMtimeMs(req.sourcePath)) === null) {
+      return { kind: "missing" };
+    }
     let src: Awaited<ReturnType<typeof openMoliospec>> | null = null;
     try {
-      tgt = await openForInPlaceWrite(req.path);
+      // Read-only source: upgrading an old schema in memory is safe
+      // and nothing is written back (same reasoning as import).
       src = await openMoliospec(req.sourcePath, { migrate: true });
-      const result = fillEmptyWorkSpec(
-        tgt,
-        src,
-        req.targetWorkSpecId,
-        req.sourceWorkSpecId,
-      );
-      const mtimeMs = await saveAsSelfWrite(tgt, req.path);
+      const workAreas = readMoliospec(src).workSpecs;
+      let chosen = workAreas.find((w) => w.id === req.sourceWorkSpecId);
+      if (req.sourceWorkSpecId === undefined) {
+        if (workAreas.length === 0) return { kind: "empty" };
+        if (workAreas.length > 1) {
+          return {
+            kind: "pick",
+            workAreas: workAreas.map((w) => ({
+              id: w.id,
+              workAreaCode: w.work_area_code ?? null,
+              workAreaName: w.work_area_name,
+              contractId: w.contract_id ?? null,
+            })),
+          };
+        }
+        chosen = workAreas[0];
+      }
+      if (!chosen) return { kind: "empty" };
+      const sections = readWorkSpecSections(src, chosen.id);
+      if (sections.length === 0) return { kind: "empty" };
       return {
         kind: "ok",
-        mtimeMs,
-        summary: { sectionsCopied: result.sectionsCopied },
+        sections,
+        links: workSpecMolioLinks(chosen),
+        source: {
+          code: chosen.work_area_code ?? null,
+          name: chosen.work_area_name,
+        },
       };
-    } catch (err) {
-      console.error("[main] fillEmptyWorkSpec failed:", err);
-      throw err;
     } finally {
       if (src) {
         try {
           await src.close();
         } catch (err) {
-          console.error("[main] fillEmptyWorkSpec: src.close failed:", err);
-        }
-      }
-      if (tgt) {
-        try {
-          await tgt.close();
-        } catch (err) {
-          console.error("[main] fillEmptyWorkSpec: tgt.close failed:", err);
+          console.error("[main] readFillSections: close failed:", err);
         }
       }
     }

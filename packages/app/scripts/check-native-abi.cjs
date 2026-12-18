@@ -27,6 +27,9 @@ const { spawnSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
+// Starts npm without a shell on every OS, Windows too (card 200).
+const { npmCommand } = require("../../../scripts/npm-command.cjs");
+
 const appDir = path.resolve(__dirname, "..");
 // better-sqlite3 is hoisted to the root in a workspaces monorepo.
 const binaryPath = path.resolve(
@@ -95,13 +98,25 @@ console.log(
     `${process.platform}. Rebuilding for Electron...`,
 );
 
-const res = spawnSync(
-  "npx",
-  ["electron-rebuild", "-f", "-w", "better-sqlite3", "--module-dir", "../.."],
-  { cwd: appDir, stdio: "inherit" },
-);
+// `npm exec --` is what `npx` runs.
+const rebuild = npmCommand([
+  "exec",
+  "--",
+  "electron-rebuild",
+  "-f",
+  "-w",
+  "better-sqlite3",
+  "--module-dir",
+  "../..",
+]);
+const res = spawnSync(rebuild.command, rebuild.args, {
+  cwd: appDir,
+  stdio: "inherit",
+});
 
 if (res.status !== 0) {
+  // A command that could not start at all leaves no output of its own.
+  if (res.error) console.error("[check-native-abi]", res.error.message);
   console.error(
     "[check-native-abi] electron-rebuild failed. Run " +
       "`npm run rebuild-native` inside packages/app to see the full " +

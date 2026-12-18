@@ -46,6 +46,7 @@ import { useT } from "./i18n/i18n.js";
 import type { LayoutMode } from "./layoutModePrefs.js";
 import type { PfbbChildContext } from "./pfbbChildContext.js";
 import { PfbbChildSectionBody } from "./PfbbChildSectionBody.js";
+import { useReaderMode } from "./readerMode/ReaderModeContext.js";
 import { SectionEditor } from "./SectionEditor.js";
 import {
   buildSectionTree,
@@ -150,7 +151,11 @@ export const AlignedSpecView = forwardRef<HTMLDivElement, Props>(
       id: number;
       cursorAt: { x: number; y: number } | null;
     } | null>(null);
-    const isEditable = !!(sectionKind && editedBodyFor && onEditBody);
+    // Reader mode (also always on in the online reader) never edits,
+    // as in SpecView (cards 202 and 214).
+    const readerMode = useReaderMode();
+    const isEditable =
+      !readerMode && !!(sectionKind && editedBodyFor && onEditBody);
 
     const isPrint = layoutMode === "print";
     const printClass = isPrint ? " aligned--print" : "";
@@ -410,10 +415,10 @@ function SideCell({
           // DOMPurify fence (sanitizeBody.ts). Safe to inject.
           dangerouslySetInnerHTML={{ __html: displayBody }}
         />
-      ) : compactView ? // Compact view: suppress the "(empty)" placeholder. The header
+      ) : // Compact view: suppress the "(empty)" placeholder. The header
       // above still renders so numbering + the row height pair up
       // with the other side.
-      null : (
+      compactView ? null : (
         <div
           className={`section__empty${canEdit ? " section__empty--editable" : ""}`}
           onClick={

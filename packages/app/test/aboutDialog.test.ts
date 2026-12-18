@@ -86,7 +86,10 @@ describe("updateMessage", () => {
   });
 
   it("names the version when one is waiting", () => {
-    const msg = updateMessage({ kind: "ready", version: "1.0.1" }, render);
+    const msg = updateMessage(
+      { kind: "ready", version: "1.0.1", critical: false },
+      render,
+    );
     expect(msg).toContain("1.0.1");
     // The promise that matters: it will NOT restart on its own.
     expect(msg.toLowerCase()).toContain("close the app");
@@ -107,7 +110,7 @@ describe("updateMessage", () => {
       { kind: "upToDate", checkedAt: 0 } as const,
       { kind: "available", version: "1.0.1" } as const,
       { kind: "downloading", version: "1.0.1", percent: 7 } as const,
-      { kind: "ready", version: "1.0.1" } as const,
+      { kind: "ready", version: "1.0.1", critical: false } as const,
       { kind: "unsupported", reason: "noChannel" } as const,
       { kind: "unsupported", reason: "dev" } as const,
     ];
@@ -166,7 +169,6 @@ describe("About panel translations", () => {
   });
 });
 
-
 describe("the 'how updating works' line (Task 123)", () => {
   // The bug: a packaged build with no app-update.yml showed this line
   // AND "this edition does not update itself", two lines apart. The
@@ -212,5 +214,91 @@ describe("the 'how updating works' line (Task 123)", () => {
   it("is shown while a check is running", () => {
     renderPanel({ kind: "checking" });
     expect(screen.getByText(howLine)).toBeTruthy();
+  });
+});
+
+describe("the About panel on Windows (card 212)", () => {
+  // Windows no longer installs at quit, so the panel must not say it
+  // does - and it is where a skipped version can still be installed.
+  afterEach(() => {
+    cleanup();
+    delete (window as unknown as { molio?: unknown }).molio;
+  });
+
+  const stub = (state: UpdateState): AppUpdater => ({
+    state,
+    check: () => Promise.resolve(),
+    installNow: () => Promise.resolve({ kind: "notReady" as const }),
+  });
+
+  const renderOn = (
+    platform: string,
+    state: UpdateState,
+    extra: { skippedVersion?: string | null; dirty?: boolean } = {},
+  ): string => {
+    (window as unknown as { molio: unknown }).molio = { platform };
+    const { container } = renderComponent(
+      React.createElement(AboutDialog, {
+        info: null,
+        updater: stub(state),
+        onClose: () => {},
+        ...extra,
+      }),
+    );
+    return container.textContent ?? "";
+  };
+
+  const ready = (critical = false): UpdateState => ({
+    kind: "ready",
+    version: "1.2.1",
+    critical,
+  });
+
+  it("never promises an install at quit on Windows", () => {
+    const text = renderOn("win32", ready());
+    expect(text.toLowerCase()).not.toContain("close the app");
+    expect(text.toLowerCase()).not.toContain("when you close it");
+    expect(text).toContain(
+      render("about.update.readyManual", { version: "1.2.1" }),
+    );
+    expect(text).toContain(en["about.update.howManual"]);
+  });
+
+  it("keeps the macOS wording unchanged", () => {
+    const text = renderOn("darwin", ready());
+    expect(text).toContain(render("about.update.ready", { version: "1.2.1" }));
+    expect(text).toContain(en["about.update.how"]);
+  });
+
+  it("still offers a skipped version, and says it was skipped", () => {
+    renderOn("win32", ready(), { skippedVersion: "1.2.1" });
+    expect(
+      screen.getByText(
+        render("about.update.readySkipped", { version: "1.2.1" }),
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(en["about.update.restart"])).toBeTruthy();
+  });
+
+  it("does not call a critical update skipped", () => {
+    renderOn("win32", ready(true), { skippedVersion: "1.2.1" });
+    expect(
+      screen.queryByText(
+        render("about.update.readySkipped", { version: "1.2.1" }),
+      ),
+    ).toBeNull();
+  });
+
+  it("says 'Save first', disabled, with unsaved changes on Windows", () => {
+    renderOn("win32", ready(), { dirty: true });
+    const b = screen.getByText(en["update.notice.saveFirst"]);
+    expect((b as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(en["about.update.unsavedManual"])).toBeTruthy();
+  });
+
+  it("leaves the macOS button alone with unsaved changes", () => {
+    renderOn("darwin", ready(), { dirty: true });
+    const b = screen.getByText(en["about.update.restart"]);
+    expect((b as HTMLButtonElement).disabled).toBe(false);
   });
 });

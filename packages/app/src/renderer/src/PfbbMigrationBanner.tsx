@@ -13,6 +13,7 @@
 import type { JSX } from "react";
 
 import { summarizeSourceWorkAreaNames } from "./pfbbMigration.js";
+import { useReaderMode } from "./readerMode/ReaderModeContext.js";
 
 export interface PfbbMigrationBannerProps {
   /** How many orphan masters were detected. Must be > 0 to render. */
@@ -38,7 +39,10 @@ export function PfbbMigrationBanner(
     isMigrating,
   } = props;
 
-  if (orphanCount <= 0) return null;
+  // Reader mode (card 214): "Move them now" writes to the file, so the
+  // banner is not shown, as in the online reader.
+  const readerMode = useReaderMode();
+  if (orphanCount <= 0 || readerMode) return null;
 
   const plural = orphanCount === 1 ? "master" : "masters";
   const areaPlural = sourceWorkAreaNames.length === 1 ? "area" : "areas";

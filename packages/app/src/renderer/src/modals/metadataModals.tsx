@@ -20,6 +20,7 @@ import type { EffectiveCustomDataEntry } from "../edits.js";
 import { useT } from "../i18n/i18n.js";
 import { computePfbbToggleHint } from "../pfbbMigration.js";
 import { isUnreadableDate } from "../referencelistDates.js";
+import { saveShortcut } from "./ShortcutsCheatSheet.js";
 import { useEscToClose } from "./useEscToClose.js";
 
 /**
@@ -162,7 +163,7 @@ export function EditProjectModal({
         </h2>
         <p className="modal__body">
           {t("modal.editProject.bodyBefore")}
-          <kbd>⌘S</kbd>
+          <kbd>{saveShortcut()}</kbd>
           {t("modal.editProject.bodyAfter")}
         </p>
         <form
@@ -566,7 +567,7 @@ export function EditWorkSpecModal({
         </h2>
         <p className="modal__body">
           {t("modal.editWorkSpec.bodyBefore")}
-          <kbd>⌘S</kbd>
+          <kbd>{saveShortcut()}</kbd>
           {t("modal.editWorkSpec.bodyAfter")}
         </p>
         <form
@@ -862,7 +863,7 @@ export function EditBdbModal({
         </h2>
         <p className="modal__body">
           {t("modal.editBdb.bodyBefore")}
-          <kbd>⌘S</kbd>
+          <kbd>{saveShortcut()}</kbd>
           {t("modal.editBdb.bodyAfter")}
         </p>
         <form

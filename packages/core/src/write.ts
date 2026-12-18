@@ -19,6 +19,11 @@ import { CoreError, SectionBodyTooLongError } from "./errors.js";
 import type { MoliospecHandle } from "./io.js";
 import { sanitizeSectionBody } from "./sanitizeSectionBody.js";
 import { SECTION_BODY_MAX_LENGTH } from "./sectionBodyAllowlist.js";
+import {
+  applyWorkSpecFills,
+  remapFillTempIds,
+  type FillWorkSpecEdit,
+} from "./workSpecFill.js";
 
 /**
  * Local alias for a prepared statement we don't need to strongly type at
@@ -332,7 +337,14 @@ export type Edit =
       target: "sectionDelete";
       specKind: "workSpec" | "bdb";
       sectionId: number;
-    };
+    }
+  // Card 239 — insert a standard's sections into an empty work area.
+  // The sections carry temporary negative ids; other edits in the same
+  // batch may point at them. See `workSpecFill.ts`.
+  | FillWorkSpecEdit;
+
+/** Every edit except the fill, which `applyEdits` runs first. */
+type EditWithoutFill = Exclude<Edit, FillWorkSpecEdit>;
 
 /**
  * Backward-compatible alias for the old two-target edit shape. Kept so
@@ -407,6 +419,29 @@ export interface ApplyEditsResult {
 export function applyEdits(
   handle: MoliospecHandle,
   edits: readonly Edit[],
+): ApplyEditsResult {
+  const fills = edits.filter(
+    (e): e is FillWorkSpecEdit => e.target === "fillWorkSpec",
+  );
+  const rest = edits.filter(
+    (e): e is EditWithoutFill => e.target !== "fillWorkSpec",
+  );
+  if (fills.length === 0) return applyEditsWithoutFill(handle, rest);
+  // Card 239 — the fill goes first, inside one outer transaction, so
+  // the edits that point at its temporary ids can be remapped to the
+  // new rows. The inner transaction becomes a savepoint; a throw
+  // anywhere rolls the whole batch back.
+  const run = handle.db.transaction((): ApplyEditsResult => {
+    const { idMap, inserted } = applyWorkSpecFills(handle.db, fills);
+    const inner = applyEditsWithoutFill(handle, remapFillTempIds(rest, idMap));
+    return { updated: inner.updated + inserted };
+  });
+  return run();
+}
+
+function applyEditsWithoutFill(
+  handle: MoliospecHandle,
+  edits: readonly EditWithoutFill[],
 ): ApplyEditsResult {
   if (edits.length === 0) return { updated: 0 };
 
@@ -1038,7 +1073,7 @@ export function applyEdits(
   // Partition edits by phase so the transaction body runs them in the
   // order described above (updates → BDB deletes → workArea deletes →
   // contract deletes). Within each phase, original order is preserved.
-  const updates: Edit[] = [];
+  const updates: EditWithoutFill[] = [];
   const controlPlanDeletes: Array<
     Extract<Edit, { target: "deleteControlPlan" }>
   > = [];

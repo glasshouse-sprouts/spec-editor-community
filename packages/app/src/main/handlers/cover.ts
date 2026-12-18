@@ -101,8 +101,7 @@ ipcMain.handle(
   ): Promise<CoverSaveTemplateResult> => {
     try {
       const suggested =
-        (req?.suggestedName && req.suggestedName.trim()) ||
-        `forside${EXT}`;
+        (req?.suggestedName && req.suggestedName.trim()) || `forside${EXT}`;
       // A full path (the project's sibling) pre-selects the file so "Gem…"
       // overwrites it; otherwise just a suggested filename.
       const defaultPath =

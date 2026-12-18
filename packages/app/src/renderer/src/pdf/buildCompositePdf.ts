@@ -114,6 +114,8 @@ export interface BuildCompositePdfArgs {
   htmlConverter: (html: string) => Content;
   /** Optional pre-strip pass (hide marks etc.). Same as buildSpecPdf. */
   stripBody?: (html: string) => string;
+  /** Card 241: omit runs in chosen colours. Same as buildSpecPdf. */
+  omitBody?: (html: string) => string;
 }
 
 /**
@@ -141,6 +143,7 @@ export function buildCompositePdf(
     compact = false,
     htmlConverter,
     stripBody,
+    omitBody,
   } = args;
 
   const chromeArgs: PdfChromeArgs = {
@@ -245,6 +248,7 @@ export function buildCompositePdf(
     if (chapter.pfbbChildOverlay)
       sub.pfbbChildOverlay = chapter.pfbbChildOverlay;
     if (stripBody) sub.stripBody = stripBody;
+    if (omitBody) sub.omitBody = omitBody;
 
     const subDoc = buildSpecPdf(sub);
     // buildSpecPdf emits its own title + subtitle + meta block at the

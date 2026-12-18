@@ -9,6 +9,12 @@ packages/mcp-server/deploy/**
 **/*.config.*.mjs
 package-lock.json
 **/_probe_*.mjs
+# Base64 of the BDB Word template, written by packages/app/scripts/
+# build-bdb-template.mjs and build-bdb-template-notoc.mjs. Prettier would wrap
+# the one long string differently from the generator, so every regeneration
+# would turn format:check red again (card 171).
+packages/app/src/renderer/src/word/templateBytes.ts
+packages/app/src/renderer/src/word/templateNoTocBytes.ts
 
 # Third-party reference material and sample data — never reformat.
 0000 Background info/

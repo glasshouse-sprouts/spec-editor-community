@@ -182,6 +182,38 @@ describe("useTabScrollPersistence (UX2 multi-selector)", () => {
     });
   });
 
+  // Card 221: when the page itself scrolls, the event's target is
+  // `document`, which has no `matches`. The listener used to throw
+  // "el.matches is not a function" from inside the event handler.
+  it("ignores a scroll of the document itself without throwing", () => {
+    const { getByTestId } = render(<Host initial="tab-a" />);
+    const errors: unknown[] = [];
+    const onError = (e: ErrorEvent): void => {
+      errors.push(e.error);
+      e.preventDefault();
+    };
+    window.addEventListener("error", onError);
+    try {
+      document.dispatchEvent(new Event("scroll"));
+    } finally {
+      window.removeEventListener("error", onError);
+    }
+    expect(errors).toEqual([]);
+
+    // The hook still records a real scroller afterwards.
+    dispatchScrollOn(getByTestId("tab-body"), 300);
+    const persistence = (
+      window as unknown as {
+        __persistence: { wrapSelectTab: (id: string) => void };
+      }
+    ).__persistence;
+    act(() => persistence.wrapSelectTab("tab-spec"));
+    act(() => persistence.wrapSelectTab("tab-a"));
+    return waitFrames(3).then(() => {
+      expect(getByTestId("tab-body").scrollTop).toBe(300);
+    });
+  });
+
   // UX2-bis — explicit regression test for the "returns to top"
   // bug. Simulate a slow-rendering tab: the destination scroller
   // exists in the DOM but its scrollHeight is initially too small

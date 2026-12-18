@@ -64,6 +64,10 @@ import type {
 } from "../../../shared/ipc.js";
 import { buildCpDocx } from "./buildCpDocx.js";
 import { filterTreeForCompact } from "../compactFilter.js";
+import {
+  applyExportMarkOptions,
+  type ExportMarkOptions,
+} from "../highlights/omitMarkedText.js";
 import { buildSectionTree, type SectionNode } from "../sectionTree.js";
 import {
   htmlToOoxmlBlocks,
@@ -99,7 +103,7 @@ export interface DocxSpecRef {
   id: number;
 }
 
-export interface BuildSpecDocxArgs {
+export interface BuildSpecDocxArgs extends ExportMarkOptions {
   /** Whole loaded file. */
   data: FilePayload;
   /** Which spec to export. */
@@ -267,7 +271,15 @@ export function buildSpecDocx(args: BuildSpecDocxArgs): Uint8Array {
   }
   const docXml = strFromU8(docXmlBytes);
 
-  const chapters = buildChapters(resolved.sections, args.compact === true);
+  // Card 241: the Export options dialog's colour choices ("Skjul" and
+  // "Udelad") apply to Word as to PDF. They run on the section list
+  // BEFORE the Compact filter, so a section whose text was all left out
+  // counts as empty. The loaded data is not changed.
+  const sections = applyExportMarkOptions(resolved.sections, {
+    hideMarkKinds: args.hideMarkKinds,
+    omitMarkKinds: args.omitMarkKinds,
+  });
+  const chapters = buildChapters(sections, args.compact === true);
 
   // Phase B: hyperlinks AND images both need fresh rIds that don't
   // collide with the template's existing ones, and they share the

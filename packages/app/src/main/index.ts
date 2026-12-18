@@ -91,6 +91,7 @@ import { getDirty, setDirty } from "./handlers/dirtyState.js";
 // See `./handlers/index.ts` for the per-domain breakdown.
 import "./handlers/index.js";
 import { loadAllPrefs, onPrefChange } from "./preferences.js";
+import { unsavedChangesDialogOptions } from "./unsavedChangesDialog.js";
 
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 
@@ -279,16 +280,10 @@ function createWindow(): BrowserWindow {
     // `showMessageBox` (async) lets us coordinate with the renderer
     // for the save-then-close flow without blocking the main event
     // loop.
-    const result = await dialog.showMessageBox(win, {
-      type: "warning",
-      buttons: ["Save", "Discard changes", "Cancel"],
-      defaultId: 0,
-      cancelId: 2,
-      title: "Unsaved changes",
-      message: "You have unsaved changes.",
-      detail:
-        "Choose Save to write them to disk before closing, Discard to lose them, or Cancel to stay.",
-    });
+    const result = await dialog.showMessageBox(
+      win,
+      unsavedChangesDialogOptions("close", loadAllPrefs()),
+    );
     if (result.response === 0) {
       // Save → ask the renderer to run save and, on success, request
       // close.

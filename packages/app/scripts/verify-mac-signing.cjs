@@ -136,7 +136,9 @@ function reportBinary(label, filePath) {
     fail(`codesign -dvvv failed (unsigned or broken signature):\n${out}`);
     return;
   }
-  const authorityLines = out.split("\n").filter((l) => l.startsWith("Authority="));
+  const authorityLines = out
+    .split("\n")
+    .filter((l) => l.startsWith("Authority="));
   // The hardened-runtime flag is NOT on its own line — it's embedded
   // mid-line in the CodeDirectory summary, e.g.:
   //   "CodeDirectory v=20500 size=... flags=0x10000(runtime) hashes=..."
@@ -150,13 +152,17 @@ function reportBinary(label, filePath) {
   } else {
     ok(`Signed by: ${authorityLines[0].replace("Authority=", "")}`);
     if (!authorityLines[0].includes("Developer ID")) {
-      fail(`Expected a "Developer ID Application" signature, got: ${authorityLines[0]}`);
+      fail(
+        `Expected a "Developer ID Application" signature, got: ${authorityLines[0]}`,
+      );
     }
   }
   if (flagsLine && flagsLine.includes("runtime")) {
     ok(`Hardened runtime enabled (${flagsLine.trim()})`);
   } else {
-    fail(`Hardened runtime flag NOT found (${flagsLine ? flagsLine.trim() : "no flags= line"}). Notarization will reject this.`);
+    fail(
+      `Hardened runtime flag NOT found (${flagsLine ? flagsLine.trim() : "no flags= line"}). Notarization will reject this.`,
+    );
   }
 }
 
@@ -164,7 +170,9 @@ console.log("=== macOS signing verification ===\n");
 
 const appBundle = findAppBundle(DIST_DIR);
 if (!appBundle) {
-  fail(`No .app bundle found under ${DIST_DIR}. Run "npm run package:mac" first.`);
+  fail(
+    `No .app bundle found under ${DIST_DIR}. Run "npm run package:mac" first.`,
+  );
   process.exit(1);
 }
 console.log(`App bundle: ${appBundle}\n`);
@@ -172,7 +180,13 @@ console.log(`App bundle: ${appBundle}\n`);
 // 1. Deep verify of the whole bundle.
 console.log("--- codesign --verify --deep --strict (whole bundle) ---");
 {
-  const { status, out } = run("codesign", ["--verify", "--deep", "--strict", "--verbose=2", appBundle]);
+  const { status, out } = run("codesign", [
+    "--verify",
+    "--deep",
+    "--strict",
+    "--verbose=2",
+    appBundle,
+  ]);
   if (status === 0) {
     ok("Deep verification passed.");
   } else {
@@ -219,7 +233,9 @@ if (!mcpDir) {
   if (nodeAddon) {
     reportBinary("Helper native module (better_sqlite3.node)", nodeAddon);
   } else {
-    fail(`Could not find a .node file under ${mcpDir} — expected better_sqlite3.node.`);
+    fail(
+      `Could not find a .node file under ${mcpDir} — expected better_sqlite3.node.`,
+    );
     // Diagnostic dump instead of guessing — print what's actually there so
     // the real structure is visible instead of a second blind guess.
     const { out } = run("find", [mcpDir]);
@@ -231,13 +247,21 @@ if (!mcpDir) {
 // 4. Gatekeeper assessment — informational, with the notarization caveat.
 console.log("\n--- spctl --assess (Gatekeeper) ---");
 {
-  const { status, out } = run("spctl", ["--assess", "--type", "execute", "--verbose", appBundle]);
+  const { status, out } = run("spctl", [
+    "--assess",
+    "--type",
+    "execute",
+    "--verbose",
+    appBundle,
+  ]);
   if (status === 0) {
     ok(`Gatekeeper accepts the app:\n${out.trim()}`);
   } else {
     info(`spctl says: ${out.trim()}`);
     info("This is EXPECTED to fail before notarization + stapling. It is not");
-    info("proof signing is broken on its own — check the codesign results above first.");
+    info(
+      "proof signing is broken on its own — check the codesign results above first.",
+    );
   }
 }
 
@@ -282,8 +306,12 @@ const dmgs = findAllDmgsWithMtime(DIST_DIR);
 if (dmgs.length > 0) {
   const dmg = dmgs[0].full;
   if (dmgs.length > 1) {
-    info(`\nNote: ${dmgs.length} .dmg files found under dist/ — using the newest (${path.basename(dmg)}).`);
-    info("Older ones are leftovers from previous builds/versions, safe to delete if they clutter dist/.");
+    info(
+      `\nNote: ${dmgs.length} .dmg files found under dist/ — using the newest (${path.basename(dmg)}).`,
+    );
+    info(
+      "Older ones are leftovers from previous builds/versions, safe to delete if they clutter dist/.",
+    );
   }
   info(`\nDMG: ${dmg}`);
   const { status, out } = run("xcrun", ["stapler", "validate", dmg]);
@@ -291,7 +319,9 @@ if (dmgs.length > 0) {
     ok(`Notarization ticket is stapled to the .dmg:\n${out.trim()}`);
   } else {
     info(`.dmg itself is not separately stapled:\n${out.trim()}`);
-    info("This is often fine — what matters for Gatekeeper is whether the .app INSIDE");
+    info(
+      "This is often fine — what matters for Gatekeeper is whether the .app INSIDE",
+    );
     info("the dmg is stapled (checked above). Not a failure on its own.");
   }
 } else {

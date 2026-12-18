@@ -23,6 +23,7 @@ import type { CoverApply } from "./coverContext.js";
 import type { VersionCompareFormat } from "./compare/versionCompareFormat.js";
 import type { PdfExportJob, CompositeChapterPlan } from "./exportGrouping.js";
 import type { MarkKind } from "./highlights/markKinds.js";
+import { omitBodyFor } from "./highlights/omitMarkedText.js";
 import { stripHighlights } from "./highlights/stripHighlights.js";
 import {
   type AttachmentAppendixEntry,
@@ -59,6 +60,8 @@ export interface CompositeBuildOptions {
    *  "on" (the builder defaults to true). */
   includeToc?: boolean;
   hideMarkKinds?: ReadonlySet<MarkKind>;
+  /** Card 241: "Udelad tekst med disse farver" - see BuildOptions in ExportCard.tsx. */
+  omitMarkKinds?: ReadonlySet<MarkKind>;
   markChanges?: {
     reference: FilePayload;
     format: VersionCompareFormat;
@@ -98,6 +101,7 @@ export async function buildBytesForCompositeJob(
     opts.hideMarkKinds && opts.hideMarkKinds.size > 0
       ? (html: string) => stripHighlights(html, opts.hideMarkKinds!)
       : undefined;
+  const omitBody = omitBodyFor(opts.omitMarkKinds);
 
   const chapters: CompositePdfChapter[] = [];
   for (const plan of job.chapters) {
@@ -129,6 +133,7 @@ export async function buildBytesForCompositeJob(
     compact: opts.compact,
   };
   if (stripBody) renderArgs.stripBody = stripBody;
+  if (omitBody) renderArgs.omitBody = omitBody;
   const bytes = await renderCompositePdf(renderArgs);
   if (!opts.cover) return bytes;
   return opts.cover.apply(opts.cover.active, bytes, {

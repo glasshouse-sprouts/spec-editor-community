@@ -257,7 +257,9 @@ export function duplicateWorkArea(
     // 2. work_spec_section rows — two-pass for the self-referential
     //    parent_id (insert flat, then rewrite parents via an id map).
     const srcSections = db
-      .prepare("select * from work_spec_section where work_spec_id = ? order by id")
+      .prepare(
+        "select * from work_spec_section where work_spec_id = ? order by id",
+      )
       .all(workSpecId) as Record<string, unknown>[];
     const insertSection = db.prepare(
       "insert into work_spec_section (" +

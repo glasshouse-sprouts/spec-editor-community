@@ -139,6 +139,7 @@ const STRUCTURAL_TARGETS: ReadonlySet<EditRequest["target"]> = new Set<
   "deleteControlPlan",
   "customDataSet",
   "customDataDelete",
+  "fillWorkSpec",
 ]);
 
 /**
@@ -253,6 +254,7 @@ function indexPayload(p: FilePayload): PayloadIndex {
 
 const STRUCTURAL_PHRASE: Record<string, string> = {
   sectionCreate: "a new section",
+  fillWorkSpec: "sections inserted from a standard",
   sectionRename: "a renamed section heading",
   sectionDelete: "a deleted section",
   bdbSectionCreate: "a new PFBB supplement section",

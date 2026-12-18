@@ -37,3 +37,27 @@ export const ReaderModeProvider = ReaderModeContext.Provider;
 export function useReaderMode(): boolean {
   return useContext(ReaderModeContext);
 }
+
+/** The props of `P` that may be left out (their type allows undefined). */
+type OptionalKeys<P> = {
+  [K in keyof P]-?: undefined extends P[K] ? K : never;
+}[keyof P];
+
+/**
+ * `props`, with the named edit actions removed while Reader mode is on.
+ *
+ * For components whose menus and buttons show an action only when its
+ * handler is passed (the left rail, the project overview): removing the
+ * handler hides the action, exactly as the online reader does. Doing it
+ * here, inside the component, covers every caller (card 214).
+ */
+export function useWithoutEditActions<P extends object>(
+  props: P,
+  editActions: readonly OptionalKeys<P>[],
+): P {
+  const readerMode = useReaderMode();
+  if (!readerMode) return props;
+  const locked = { ...props };
+  for (const key of editActions) locked[key] = undefined as P[typeof key];
+  return locked;
+}

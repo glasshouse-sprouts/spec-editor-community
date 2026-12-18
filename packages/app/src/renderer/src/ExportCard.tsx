@@ -49,6 +49,7 @@ import {
 } from "./pdf/documentTypes.js";
 import { buildMergedChildView } from "./pfbbMergedView.js";
 import type { MarkKind } from "./highlights/markKinds.js";
+import { omitBodyFor } from "./highlights/omitMarkedText.js";
 import { stripHighlights } from "./highlights/stripHighlights.js";
 import type { VersionCompareEngine } from "./VersionCompareContext.js";
 import type { CoverApply, CoverExportContext } from "./coverContext.js";
@@ -284,6 +285,13 @@ export interface BuildOptions {
    */
   hideMarkKinds?: ReadonlySet<MarkKind>;
   /**
+   * Card 241 — mark kinds chosen under "Udelad tekst med disse farver".
+   * Runs in these colours are left out of the PDF, text and all, before
+   * the Compact filter judges emptiness. Wins over `hideMarkKinds` for
+   * the same colour. Empty / omitted = nothing left out.
+   */
+  omitMarkKinds?: ReadonlySet<MarkKind>;
+  /**
    * Slice "Version compare PDF" — when set, every spec section's
    * body is rewritten through `htmlDiff(refBody, curBody, …)` BEFORE
    * the PDF builder sees it. The marked HTML carries inline-style
@@ -369,6 +377,9 @@ export async function buildBytesFor(
     opts.hideMarkKinds && opts.hideMarkKinds.size > 0
       ? (html: string) => stripHighlights(html, opts.hideMarkKinds!)
       : undefined;
+  // Card 241: leave the chosen colours out, text and all. Undefined
+  // when nothing is chosen.
+  const omitBody = omitBodyFor(opts.omitMarkKinds);
 
   if (target.kind === "workSpec") {
     const ws = findWorkSpecById(data, target.id);
@@ -429,6 +440,7 @@ export async function buildBytesFor(
       sections,
       attachments: attachments.length > 0 ? attachments : undefined,
       stripBody,
+      omitBody,
     });
     return applyCoverIf(wsBytes, {
       projectName,
@@ -578,6 +590,7 @@ export async function buildBytesFor(
       sections,
       pfbbChildOverlay,
       stripBody,
+      omitBody,
     });
     return applyCoverIf(bdbBytes, {
       projectName,

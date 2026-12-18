@@ -12,14 +12,21 @@
  *
  * The update section is where the work from the update slice becomes
  * visible. Note what it does NOT have: a "download now" button. The
- * download is automatic and the install happens when the app next
- * quits, so the only thing to offer is an early restart - and even
- * that says no while there are unsaved edits.
+ * download is automatic. On macOS the install happens when the app
+ * next quits, so the only thing to offer is an early restart. On
+ * Windows the restart is the ONLY way to install (card 212), and the
+ * panel says so - and it is also where a skipped version can still be
+ * installed. Either way the restart says no while there are unsaved
+ * edits.
  */
 
 import { useState } from "react";
 
-import type { AppInfo, UpdateState } from "../../../shared/ipc.js";
+import {
+  installsOnQuit,
+  type AppInfo,
+  type UpdateState,
+} from "../../../shared/ipc.js";
 import { useT } from "../i18n/i18n.js";
 import type { AppUpdater } from "../state/useAppUpdater.js";
 
@@ -28,6 +35,11 @@ import { useEscToClose } from "./useEscToClose.js";
 interface AboutDialogProps {
   info: AppInfo | null;
   updater: AppUpdater;
+  /** The version the user chose to skip (card 212), if any. */
+  skippedVersion?: string | null;
+  /** Unsaved edits in the editor. Used on Windows only, where the
+   *  restart button turns into a disabled "Save first". */
+  dirty?: boolean;
   onClose: () => void;
 }
 
@@ -42,7 +54,9 @@ interface AboutDialogProps {
 export function updateMessage(
   state: UpdateState,
   t: (key: string, params?: Record<string, string | number>) => string,
+  opts: { installsOnQuit?: boolean; skippedVersion?: string | null } = {},
 ): string {
+  const onQuit = opts.installsOnQuit ?? true;
   switch (state.kind) {
     case "idle":
       return "";
@@ -55,7 +69,12 @@ export function updateMessage(
     case "downloading":
       return t("about.update.downloading", { percent: state.percent });
     case "ready":
-      return t("about.update.ready", { version: state.version });
+      // Card 212: on Windows nothing installs at quit, so the panel
+      // must not promise it.
+      if (onQuit) return t("about.update.ready", { version: state.version });
+      return !state.critical && opts.skippedVersion === state.version
+        ? t("about.update.readySkipped", { version: state.version })
+        : t("about.update.readyManual", { version: state.version });
     case "unsupported":
       return state.reason === "dev"
         ? t("about.update.devBuild")
@@ -68,6 +87,8 @@ export function updateMessage(
 export function AboutDialog({
   info,
   updater,
+  skippedVersion = null,
+  dirty = false,
   onClose,
 }: AboutDialogProps): JSX.Element {
   const t = useT();
@@ -79,6 +100,10 @@ export function AboutDialog({
   const { state } = updater;
   const canRestart = state.kind === "ready";
   const busy = state.kind === "checking" || state.kind === "downloading";
+  const onQuit = installsOnQuit(window.molio?.platform ?? "");
+  // Windows only: say "save first" up front instead of after a refused
+  // click. macOS keeps its behaviour unchanged.
+  const saveFirst = !onQuit && canRestart && dirty;
 
   return (
     <div
@@ -125,13 +150,20 @@ export function AboutDialog({
                 works. */}
             {state.kind !== "unsupported" && (
               <p className="about__hint modal__muted">
-                {t("about.update.how")}
+                {onQuit ? t("about.update.how") : t("about.update.howManual")}
               </p>
             )}
-            <p className="about__status">{updateMessage(state, t)}</p>
-            {unsaved && (
+            <p className="about__status">
+              {updateMessage(state, t, {
+                installsOnQuit: onQuit,
+                skippedVersion,
+              })}
+            </p>
+            {(unsaved || saveFirst) && (
               <p className="about__status modal__muted">
-                {t("about.update.unsaved")}
+                {onQuit
+                  ? t("about.update.unsaved")
+                  : t("about.update.unsavedManual")}
               </p>
             )}
             <div className="about__buttons">
@@ -147,6 +179,7 @@ export function AboutDialog({
                 <button
                   type="button"
                   className="modal__button modal__button--primary"
+                  disabled={saveFirst}
                   onClick={() => {
                     void (async () => {
                       const r = await updater.installNow();
@@ -154,7 +187,9 @@ export function AboutDialog({
                     })();
                   }}
                 >
-                  {t("about.update.restart")}
+                  {saveFirst
+                    ? t("update.notice.saveFirst")
+                    : t("about.update.restart")}
                 </button>
               )}
             </div>

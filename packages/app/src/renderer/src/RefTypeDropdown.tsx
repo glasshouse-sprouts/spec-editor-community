@@ -115,7 +115,7 @@ export function RefTypeDropdown({
         aria-haspopup="listbox"
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        title="Change reference type"
+        title={t("refType.change")}
       >
         <span className="ref-dropdown__label">{label}</span>
         <span className="ref-dropdown__chevron" aria-hidden="true">

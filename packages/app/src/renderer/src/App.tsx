@@ -122,7 +122,6 @@ import {
   type DateTextPlan,
 } from "./referencelistDateText.js";
 import { ImportModal, type ImportDialogView } from "./ImportModal.js";
-import { FillFromStandardModal } from "./modals/FillFromStandardModal.js";
 import { ImportSourceModal } from "./modals/ImportSourceModal.js";
 import { WindowTitleBar } from "./WindowTitleBar.js";
 // Community edition: Molio license-status UI removed.
@@ -222,6 +221,8 @@ import { useShortcutHandler } from "./state/useShortcutHandler.js";
 import { useTabScrollPersistence } from "./state/useTabScrollPersistence.js";
 import { useTabSwitchShortcuts } from "./state/useTabSwitchShortcuts.js";
 import { useTabs } from "./state/useTabs.js";
+import { overlayWorkSpecFills } from "./state/workSpecFill.js";
+import { useWorkSpecFill } from "./emptyWorkSpec/useWorkSpecFill.js";
 import {
   DeleteCpModal,
   DeleteRowModal,
@@ -272,7 +273,11 @@ import { SettingsDialog } from "./modals/SettingsDialog.js";
 import { ShortcutsCheatSheet } from "./modals/ShortcutsCheatSheet.js";
 import { AboutDialog } from "./modals/AboutDialog.js";
 import { useAppUpdater } from "./state/useAppUpdater.js";
+import { useUpdateNotice } from "./state/useUpdateNotice.js";
+import { UpdateReadyButton, UpdateReadyCard } from "./UpdateNotice.js";
 import { useT } from "./i18n/i18n.js";
+import { SearchBox } from "./search/SearchBox.js";
+import type { SearchResultHit } from "./search/buildSearchResults.js";
 import { docxSummaryToStatus, useDocxExport } from "./useDocxExport.js";
 import { useExportController } from "./useExportController.js";
 // Community edition: MCP export bridge removed.
@@ -432,6 +437,9 @@ export function App(): JSX.Element {
   // only exists while a modal is open would miss the transitions the
   // panel is meant to report.
   const appUpdater = useAppUpdater();
+  // Card 212 — on Windows a downloaded update waits for the user: a
+  // card in the corner, then a toolbar button after "Wait".
+  const updateNotice = useUpdateNotice(appUpdater);
   // Slice "Highlights & formatting" — Highlights view promoted to a
   // dedicated tab so it survives navigation; Export options stays a
   // modal because it's a settings panel, not browseable content.
@@ -620,11 +628,10 @@ export function App(): JSX.Element {
       // Now a clean success closes as before; anything else (build
       // or write error, partial save, cancelled dialog, a thrown
       // exception) is shown in the modal, which stays open.
+      // Card 241: `opts` also carries the Export options dialog's
+      // colour choices (hide / leave out), added by the controller.
       void docxExport
-        .exportSpecs(refs, {
-          compact: opts.compact,
-          includeToc: opts.includeToc,
-        })
+        .exportSpecs(refs, opts)
         .then(
           (summary) => {
             const status = docxSummaryToStatus(summary, t);
@@ -1135,11 +1142,21 @@ export function App(): JSX.Element {
   // Browse Molio download flow, then routes through the existing
   // requestWithPath path.
   const [importSourceOpen, setImportSourceOpen] = useState(false);
-  // SPLIT-Merge (#248) — the empty arbejdsbeskrivelse being filled.
-  // null = modal closed; number = modal open with this target ws id.
+  // SPLIT-Merge (#248) — the empty arbejdsbeskrivelse the left menu's
+  // "Indlæs fra standardbeskrivelse…" was picked on. Card 239: that item
+  // now opens the arbejdsbeskrivelse, whose empty view offers the
+  // choices (no dialog any more).
   const [fillFromStandardWsId, setFillFromStandardWsId] = useState<
     number | null
   >(null);
+  useEffect(() => {
+    if (fillFromStandardWsId == null) return;
+    const target: TabTarget = { kind: "workSpec", id: fillFromStandardWsId };
+    setTabs((t) => openOrFocusTab(t, target));
+    setFillFromStandardWsId(null);
+  }, [fillFromStandardWsId, setTabs]);
+  // Card 239 — the empty view's one-click fill, and its "Fortryd" message.
+  const workSpecFill = useWorkSpecFill({ edits, setEdits });
   // Queue of pending source paths from a multi-select Browse Molio
   // download. After each ImportModal closes (success or cancel),
   // we dequeue the next path and re-open the import dialog. Empty
@@ -1937,6 +1954,21 @@ export function App(): JSX.Element {
     [state],
   );
 
+  // Card 219 — a hit in the search field opens its section, the same
+  // way a click in the Revisions tab does.
+  const jumpToSearchHit = useCallback((hit: SearchResultHit): void => {
+    setTabs((s) => {
+      const next = openOrFocusTab(s, { kind: hit.specKind, id: hit.specId });
+      setPendingScroll({
+        tabId: next.activeTabId,
+        sectionId: hit.sectionId,
+        markKind: "__section__",
+        ordinal: 0,
+      });
+      return next;
+    });
+  }, []);
+
   const jumpToHighlight = useCallback((h: Highlight): void => {
     setTabs((s) => {
       const next =
@@ -2177,8 +2209,12 @@ export function App(): JSX.Element {
   // of FilePayload so the order is safe).
   const displayData = useMemo(() => {
     if (state.kind !== "loaded") return null;
-    // 1) Metadata + body + CP fields overlay.
-    const withMetadata = mergeSavedEdits(state.data, edits);
+    // 1) Metadata + body + CP fields overlay. Card 239 — pending fills
+    //    of empty work areas go in first, so edits on them show too.
+    const withMetadata = mergeSavedEdits(
+      overlayWorkSpecFills(state.data, edits),
+      edits,
+    );
 
     // 2) Section-hierarchy overlay (create / rename / delete).
     const hasSectionEdits = Object.values(edits).some(
@@ -2506,6 +2542,18 @@ export function App(): JSX.Element {
                *  itself (left of the filter input when expanded, top of
                *  the rail when collapsed) so all project-nav controls
                *  cluster in one place. See Sidebar.tsx. */}
+              {/* Card 212 — "Update ready" after the user pressed
+               *  "Wait" on Windows. Drawn after the license dot by CSS
+               *  (`order` in .update-pill); it sits up here in the
+               *  source so the Community straddler patch, which cuts
+               *  the license pill out below, still applies. */}
+              {updateNotice.view.button && (
+                <UpdateReadyButton
+                  version={updateNotice.view.version}
+                  critical={updateNotice.view.critical}
+                  onOpen={updateNotice.reopen}
+                />
+              )}
               {/* Task 64 — hidden on Windows: the title strip above
                *  already shows this exact string, and repeating it here
                *  is the "product name twice" complaint. */}
@@ -2524,6 +2572,14 @@ export function App(): JSX.Element {
               {/* Filename + schema indicator used to live here. Removed
                *  2026-04-22 — the project name now fills the title slot,
                *  and the filename is visible in the OS window title bar. */}
+              {state.kind === "loaded" && (
+                <SearchBox
+                  data={state.data}
+                  edits={edits}
+                  platform={window.molio.platform}
+                  onOpen={jumpToSearchHit}
+                />
+              )}
               {state.kind === "loaded" && (
                 <button
                   type="button"
@@ -2876,6 +2932,7 @@ export function App(): JSX.Element {
                     target={activeTab(tabs).target}
                     onFillFromStandard={(wsId) => setFillFromStandardWsId(wsId)}
                     fillFromStandardEligible={fillFromStandardEligible}
+                    onFillWorkSpec={workSpecFill.fill}
                     tocFilter={activeTabUi.filter}
                     onTocFilterChange={(q) => patchActiveTabUi({ filter: q })}
                     tocCollapsedNodeIds={activeTabUi.collapsedNodeIds}
@@ -3819,46 +3876,8 @@ export function App(): JSX.Element {
             />
           )}
 
-          {/* SPLIT-Merge (#248) — fill an empty arbejdsbeskrivelse from a
-           *  Molio standard or local moliospec. Mounted when the user
-           *  clicks "Indlæs fra standardbeskrivelse" in SpecView's empty
-           *  state, OR (later) from a sidebar context menu. */}
-          {fillFromStandardWsId != null &&
-            state.kind === "loaded" &&
-            (() => {
-              const ws = state.data.workSpecs.find(
-                (w) => w.id === fillFromStandardWsId,
-              );
-              if (!ws) {
-                // Race — target work area is gone (e.g. user deleted it
-                // in another window). Drop the modal silently.
-                setFillFromStandardWsId(null);
-                return null;
-              }
-              const label = ws.workAreaCode
-                ? `${ws.workAreaCode} ${ws.workAreaName}`
-                : ws.workAreaName;
-              return (
-                <FillFromStandardModal
-                  targetWorkSpecId={fillFromStandardWsId}
-                  targetLabel={label}
-                  targetPath={state.data.path}
-                  storedMtimeMs={baselineMtimeMs ?? 0}
-                  onSuccess={(_mtimeMs, _sectionsCopied) => {
-                    setFillFromStandardWsId(null);
-                    // Re-read the file so the new sections appear in the
-                    // current tab and elsewhere. The fillEmptyWorkSpec
-                    // handler already wrote + saveAs'd the target, so
-                    // reloadFromDisk picks up the new content. UI is
-                    // clean (no buffered edits) by construction — the
-                    // user can't have unsaved edits to a work area
-                    // that was empty 200ms ago.
-                    void reloadFromDisk();
-                  }}
-                  onClose={() => setFillFromStandardWsId(null)}
-                />
-              );
-            })()}
+          {/* Card 239 — "Indsat N afsnit fra …" with Fortryd. */}
+          {workSpecFill.message}
 
           {importDialog &&
             state.kind === "loaded" &&
@@ -3957,10 +3976,23 @@ export function App(): JSX.Element {
             <ShortcutsCheatSheet onClose={() => setShortcutsOpen(false)} />
           )}
 
+          {updateNotice.view.card && (
+            <UpdateReadyCard
+              version={updateNotice.view.version}
+              critical={updateNotice.view.critical}
+              dirty={dirty}
+              onRestart={() => void appUpdater.installNow()}
+              onWait={updateNotice.wait}
+              onSkip={updateNotice.skip}
+            />
+          )}
+
           {aboutOpen && (
             <AboutDialog
               info={appInfo}
               updater={appUpdater}
+              skippedVersion={updateNotice.skippedVersion}
+              dirty={dirty}
               onClose={() => setAboutOpen(false)}
             />
           )}
@@ -3969,6 +4001,9 @@ export function App(): JSX.Element {
             <ExportOptionsModal
               hideMarkKinds={exportController.hideMarkKinds}
               setHideMarkKinds={exportController.setHideMarkKinds}
+              omitMarkKinds={exportController.omitMarkKinds}
+              setOmitMarkKinds={exportController.setOmitMarkKinds}
+              summarizeOmit={exportController.summarizeOmit}
               onClose={() => setExportOptionsOpen(false)}
             />
           )}

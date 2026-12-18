@@ -47,10 +47,15 @@ import {
 import { ExportCard } from "./ExportCard.js";
 import { CoverCard } from "./CoverCard.js";
 import type { SectionKind } from "./edits.js";
+import type { FillWorkSpec } from "./emptyWorkSpec/useWorkSpecFill.js";
 import type { LayoutMode } from "./layoutModePrefs.js";
 import type { RefSubTab } from "./refTypes.js";
 import { PfbbBrokenSupplementsBanner } from "./PfbbBrokenSupplementsBanner.js";
 import { buildMergedChildView } from "./pfbbMergedView.js";
+import {
+  useReaderMode,
+  useWithoutEditActions,
+} from "./readerMode/ReaderModeContext.js";
 import { Sidebar, sidebarContractLabel } from "./Sidebar.js";
 import { compareCodeThenName } from "./sortHelpers.js";
 import { SpecTabView } from "./SpecTabView.js";
@@ -325,9 +330,36 @@ interface Props {
   /** SPLIT-Merge — same set as Sidebar uses to gate its context-menu
    *  item. Computed once in App.tsx via useMemo. */
   fillFromStandardEligible?: ReadonlySet<number>;
+  /**
+   * Card 239 — stages sections into an empty arbejdsbeskrivelse (the
+   * empty view's buttons). App.tsx provides it with `useWorkSpecFill`.
+   * The empty view shows only while `onFillFromStandard` is set too, so
+   * Reader mode and the online reader keep the plain hint.
+   */
+  onFillWorkSpec?: FillWorkSpec;
 }
 
-export function MainPane({
+/**
+ * The actions Reader mode removes from the main pane (card 214); the
+ * views below it (SpecView, the outline, the control plans) check
+ * Reader mode themselves.
+ */
+const MAIN_PANE_EDIT_ACTIONS = [
+  "onRequestEditProject",
+  "onFillFromStandard",
+  "onFillWorkSpec",
+  "onDeletePfbbBrokenSupplement",
+] as const;
+
+export function MainPane(props: Props): JSX.Element {
+  return (
+    <MainPaneContent
+      {...useWithoutEditActions(props, MAIN_PANE_EDIT_ACTIONS)}
+    />
+  );
+}
+
+function MainPaneContent({
   data,
   target,
   tocFilter,
@@ -405,6 +437,7 @@ export function MainPane({
   versionRevisions,
   onFillFromStandard,
   fillFromStandardEligible,
+  onFillWorkSpec,
 }: Props): JSX.Element {
   const t = useT();
   // Slice "Version compare" Phase E — used to format the diff marks
@@ -580,12 +613,16 @@ export function MainPane({
                 onSectionContextMenu("workSpec", ws.id, sectionId, coords)
             : undefined
         }
-        onFillFromStandard={
-          // SPLIT-Merge — only show the link when the work area is
-          // actually empty (no sections). Core re-checks this server-
-          // side too; the client gate just avoids a useless click.
-          sections.length === 0 && onFillFromStandard
-            ? () => onFillFromStandard(ws.id)
+        emptyWorkSpec={
+          // Card 239 — the empty view, only when the arbejdsbeskrivelse
+          // has no sections (including staged ones). Core checks again at
+          // save (FILL_TARGET_NOT_EMPTY).
+          sections.length === 0 && onFillFromStandard && onFillWorkSpec
+            ? {
+                workSpecId: ws.id,
+                workAreaCode: ws.workAreaCode,
+                onFill: onFillWorkSpec,
+              }
             : null
         }
       />
@@ -1315,6 +1352,8 @@ function ContractsCard({
   onRequestDeleteContract: (contractId: number) => void;
 }): JSX.Element {
   const t = useT();
+  // Reader mode (also always on in the online reader): no New/▾ buttons.
+  const readerMode = useReaderMode();
   // Count of assigned work areas per contract. Uses the raw contractId
   // from the payload — buffered workSpecContract edits are not reflected
   // here on purpose: counts stay stable until the user saves.
@@ -1360,49 +1399,51 @@ function ContractsCard({
         <h3 id="contracts-card-title">
           {t("projectOverview.contracts.title")}
         </h3>
-        <div className="contracts-card__actions">
-          <button
-            type="button"
-            className="contracts-card__new"
-            onClick={onRequestNewContract}
-            title={t("projectOverview.contracts.newTooltip")}
-          >
-            {t("projectOverview.contracts.newButton")}
-          </button>
-          <button
-            ref={headerToggleRef}
-            type="button"
-            className="contracts-card__menu-toggle"
-            aria-haspopup="menu"
-            aria-expanded={headerMenuOpen}
-            aria-label={t("projectOverview.contracts.moreActions")}
-            title={t("projectOverview.contracts.moreActions")}
-            onClick={() => setHeaderMenuOpen((o) => !o)}
-          >
-            <span aria-hidden="true">▾</span>
-          </button>
-          {headerMenuOpen && (
-            <div
-              ref={headerMenuRef}
-              className="contracts-card__menu"
-              role="menu"
-              aria-label={t("projectOverview.contracts.moreActions")}
+        {!readerMode && (
+          <div className="contracts-card__actions">
+            <button
+              type="button"
+              className="contracts-card__new"
+              onClick={onRequestNewContract}
+              title={t("projectOverview.contracts.newTooltip")}
             >
-              <button
-                type="button"
-                role="menuitem"
-                className="contracts-card__menu-item"
-                title={t("projectOverview.contracts.seedTooltip")}
-                onClick={() => {
-                  setHeaderMenuOpen(false);
-                  onSeedDefaultContracts();
-                }}
+              {t("projectOverview.contracts.newButton")}
+            </button>
+            <button
+              ref={headerToggleRef}
+              type="button"
+              className="contracts-card__menu-toggle"
+              aria-haspopup="menu"
+              aria-expanded={headerMenuOpen}
+              aria-label={t("projectOverview.contracts.moreActions")}
+              title={t("projectOverview.contracts.moreActions")}
+              onClick={() => setHeaderMenuOpen((o) => !o)}
+            >
+              <span aria-hidden="true">▾</span>
+            </button>
+            {headerMenuOpen && (
+              <div
+                ref={headerMenuRef}
+                className="contracts-card__menu"
+                role="menu"
+                aria-label={t("projectOverview.contracts.moreActions")}
               >
-                {t("projectOverview.contracts.seedButton")}
-              </button>
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="contracts-card__menu-item"
+                  title={t("projectOverview.contracts.seedTooltip")}
+                  onClick={() => {
+                    setHeaderMenuOpen(false);
+                    onSeedDefaultContracts();
+                  }}
+                >
+                  {t("projectOverview.contracts.seedButton")}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {contracts.length === 0 ? (
         <p className="contracts-card__empty">
@@ -1514,6 +1555,8 @@ function ContractRow({
   onDelete: () => void;
 }): JSX.Element {
   const t = useT();
+  // Reader mode (also always on in the online reader): no ⋮ menu.
+  const readerMode = useReaderMode();
   const menuRef = useRef<HTMLDivElement | null>(null);
   const buttonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -1564,63 +1607,65 @@ function ContractRow({
             ? t("projectOverview.contracts.row.workAreaCountOne", { count })
             : t("projectOverview.contracts.row.workAreaCountMany", { count })}
         </span>
-        <div className="contracts-card__actions">
-          <button
-            ref={buttonRef}
-            type="button"
-            className="contracts-card__kebab"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            aria-controls={menuOpen ? menuId : undefined}
-            aria-label={t("projectOverview.contracts.row.actionsAriaLabel")}
-            title={t("projectOverview.contracts.row.actionsTooltip")}
-            onClick={() => (menuOpen ? onCloseMenu() : onOpenMenu())}
-          >
-            {/* Vertical three-dot "kebab" — the icon-menu convention. */}
-            <span aria-hidden="true" className="contracts-card__kebab-glyph">
-              ⋮
-            </span>
-          </button>
-          {menuOpen && (
-            <div
-              ref={menuRef}
-              id={menuId}
-              className="contracts-card__menu"
-              role="menu"
+        {!readerMode && (
+          <div className="contracts-card__actions">
+            <button
+              ref={buttonRef}
+              type="button"
+              className="contracts-card__kebab"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-controls={menuOpen ? menuId : undefined}
               aria-label={t("projectOverview.contracts.row.actionsAriaLabel")}
+              title={t("projectOverview.contracts.row.actionsTooltip")}
+              onClick={() => (menuOpen ? onCloseMenu() : onOpenMenu())}
             >
-              <button
-                type="button"
-                role="menuitem"
-                className="contracts-card__menu-item"
-                onClick={onEdit}
+              {/* Vertical three-dot "kebab" — the icon-menu convention. */}
+              <span aria-hidden="true" className="contracts-card__kebab-glyph">
+                ⋮
+              </span>
+            </button>
+            {menuOpen && (
+              <div
+                ref={menuRef}
+                id={menuId}
+                className="contracts-card__menu"
+                role="menu"
+                aria-label={t("projectOverview.contracts.row.actionsAriaLabel")}
               >
-                {t("projectOverview.contracts.row.editMenu")}
-              </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="contracts-card__menu-item contracts-card__menu-item--danger"
-                onClick={onDelete}
-                title={
-                  count > 0
-                    ? count === 1
-                      ? t(
-                          "projectOverview.contracts.row.deleteWithReassignOne",
-                          { count },
-                        )
-                      : t(
-                          "projectOverview.contracts.row.deleteWithReassignMany",
-                          { count },
-                        )
-                    : t("projectOverview.contracts.row.deleteSimple")
-                }
-              >
-                {t("projectOverview.contracts.row.deleteMenu")}
-              </button>
-            </div>
-          )}
-        </div>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="contracts-card__menu-item"
+                  onClick={onEdit}
+                >
+                  {t("projectOverview.contracts.row.editMenu")}
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="contracts-card__menu-item contracts-card__menu-item--danger"
+                  onClick={onDelete}
+                  title={
+                    count > 0
+                      ? count === 1
+                        ? t(
+                            "projectOverview.contracts.row.deleteWithReassignOne",
+                            { count },
+                          )
+                        : t(
+                            "projectOverview.contracts.row.deleteWithReassignMany",
+                            { count },
+                          )
+                      : t("projectOverview.contracts.row.deleteSimple")
+                  }
+                >
+                  {t("projectOverview.contracts.row.deleteMenu")}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </li>
   );

@@ -22,6 +22,7 @@ import {
   type WorkSpecInfo,
 } from "../../../shared/ipc.js";
 import { useT } from "../i18n/i18n.js";
+import { useReaderMode } from "../readerMode/ReaderModeContext.js";
 import { danishCollator } from "../sortHelpers.js";
 import { contractLabel } from "./contractModals.js";
 import { DialogError } from "./DialogError.js";
@@ -350,6 +351,7 @@ export function GlobalAttachmentsModal({
    *  to move from). */
   onMove: (attachmentId: number) => void;
 }): JSX.Element {
+  const readerMode = useReaderMode();
   useEscToClose(onCancel);
   const t = useT();
   // Lookup maps for O(1) parent resolution per row.
@@ -512,7 +514,10 @@ export function GlobalAttachmentsModal({
                               {t("modal.globalAttachments.goToWorkArea")}
                             </button>
                           )}
-                          {workSpecId != null && (
+                          {/* Reader mode (always on in the online reader)
+                           *  lists, it never moves or deletes (cards 202,
+                           *  214). */}
+                          {workSpecId != null && !readerMode && (
                             <button
                               type="button"
                               className="modal__button"
@@ -522,16 +527,18 @@ export function GlobalAttachmentsModal({
                               {t("modal.globalAttachments.move")}
                             </button>
                           )}
-                          <button
-                            type="button"
-                            className="modal__button"
-                            disabled={anyBusy}
-                            onClick={() => onDelete(row.id)}
-                          >
-                            {isSavingThis
-                              ? t("common.deleting")
-                              : t("common.delete")}
-                          </button>
+                          {!readerMode && (
+                            <button
+                              type="button"
+                              className="modal__button"
+                              disabled={anyBusy}
+                              onClick={() => onDelete(row.id)}
+                            >
+                              {isSavingThis
+                                ? t("common.deleting")
+                                : t("common.delete")}
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>

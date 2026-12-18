@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  LAYOUT_MODE_DEFAULT_V2_KEY,
   LAYOUT_MODE_KEY,
   readLayoutMode,
   writeLayoutMode,
@@ -8,37 +9,57 @@ import {
 } from "../src/renderer/src/layoutModePrefs.js";
 
 /** Tiny Map-backed KeyValueStore stand-in for tests. */
-function fakeStore(initial: Record<string, string> = {}): KeyValueStore {
+function fakeStore(initial: Record<string, string> = {}): KeyValueStore & {
+  map: Map<string, string>;
+} {
   const m = new Map(Object.entries(initial));
   return {
+    map: m,
     getItem: (k) => m.get(k) ?? null,
     setItem: (k, v) => void m.set(k, v),
   };
 }
 
+/** A store where the one-time move to "print" has already run. */
+function movedStore(value?: string): ReturnType<typeof fakeStore> {
+  return fakeStore({
+    [LAYOUT_MODE_DEFAULT_V2_KEY]: "true",
+    ...(value === undefined ? {} : { [LAYOUT_MODE_KEY]: value }),
+  });
+}
+
 describe("layoutModePrefs", () => {
-  it('defaults to "web" when no value is stored', () => {
-    expect(readLayoutMode(fakeStore())).toBe("web");
-  });
-
-  it('reads "print" when stored as "print"', () => {
-    const s = fakeStore({ [LAYOUT_MODE_KEY]: "print" });
+  it('defaults to "print" when nothing is stored (new user)', () => {
+    const s = fakeStore();
     expect(readLayoutMode(s)).toBe("print");
+    expect(s.map.get(LAYOUT_MODE_KEY)).toBe("print");
+    expect(s.map.get(LAYOUT_MODE_DEFAULT_V2_KEY)).toBe("true");
   });
 
-  it('reads "web" when stored as "web"', () => {
+  it('moves an existing user with "web" stored to "print" once', () => {
     const s = fakeStore({ [LAYOUT_MODE_KEY]: "web" });
+    expect(readLayoutMode(s)).toBe("print");
+    expect(s.map.get(LAYOUT_MODE_KEY)).toBe("print");
+  });
+
+  it('keeps "web" when the user chooses it after the move', () => {
+    const s = fakeStore({ [LAYOUT_MODE_KEY]: "web" });
+    readLayoutMode(s);
+    writeLayoutMode(s, "web");
+    expect(readLayoutMode(s)).toBe("web");
     expect(readLayoutMode(s)).toBe("web");
   });
 
-  it('treats any other value as "web"', () => {
-    expect(readLayoutMode(fakeStore({ [LAYOUT_MODE_KEY]: "" }))).toBe("web");
-    expect(readLayoutMode(fakeStore({ [LAYOUT_MODE_KEY]: "PRINT" }))).toBe(
-      "web",
-    );
-    expect(readLayoutMode(fakeStore({ [LAYOUT_MODE_KEY]: "true" }))).toBe(
-      "web",
-    );
+  it('reads a saved "web" / "print" after the move', () => {
+    expect(readLayoutMode(movedStore("web"))).toBe("web");
+    expect(readLayoutMode(movedStore("print"))).toBe("print");
+  });
+
+  it('treats a missing or unknown value as "print" after the move', () => {
+    expect(readLayoutMode(movedStore())).toBe("print");
+    expect(readLayoutMode(movedStore(""))).toBe("print");
+    expect(readLayoutMode(movedStore("WEB"))).toBe("print");
+    expect(readLayoutMode(movedStore("true"))).toBe("print");
   });
 
   it("round-trips through write + read", () => {
@@ -59,7 +80,7 @@ describe("layoutModePrefs", () => {
       },
     };
     expect(() => readLayoutMode(broken)).not.toThrow();
-    expect(readLayoutMode(broken)).toBe("web");
+    expect(readLayoutMode(broken)).toBe("print");
     expect(() => writeLayoutMode(broken, "print")).not.toThrow();
   });
 });

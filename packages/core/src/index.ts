@@ -101,6 +101,13 @@ export {
   type CpRowEditableField,
 } from "./write.js";
 export {
+  readWorkSpecSections,
+  workSpecMolioLinks,
+  type FillWorkSpecEdit,
+  type WorkSpecMolioLinks,
+  type WorkSpecSectionCopy,
+} from "./workSpecFill.js";
+export {
   createWorkSpec,
   duplicateWorkArea,
   deleteWorkArea,
@@ -178,6 +185,13 @@ export {
   type MigrateOrphanPfbbMastersResult,
   type MoveBdbToVirtualWorkSpecResult,
 } from "./pfbbWorkSpec.js";
+export {
+  searchSections,
+  sectionHtmlToText,
+  type SearchSectionHit,
+  type SearchSectionInput,
+  type SearchSectionsOptions,
+} from "./searchSections.js";
 export {
   importFromMoliospec,
   getImportPrecheck,

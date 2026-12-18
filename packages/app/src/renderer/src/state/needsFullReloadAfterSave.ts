@@ -41,6 +41,8 @@ const RELOAD_TARGETS: ReadonlySet<EditRequest["target"]> = new Set([
   "sectionCreate",
   "sectionRename",
   "sectionDelete",
+  // Card 239 — a fill inserts rows with ids only the disk knows.
+  "fillWorkSpec",
   // CP header updates: mergeSavedEdits has no helper for
   // cpHeadersByPlan yet.
   "cpHeaderUpdate",

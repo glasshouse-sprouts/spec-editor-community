@@ -187,8 +187,14 @@ describe("atomicReplace - the write fails", () => {
   });
 });
 
+/**
+ * Windows has no Unix permission bits: Node reports every writable file as
+ * 0o666, whatever chmod was given, so there is nothing to keep (card 200).
+ */
+const NO_UNIX_MODES = process.platform === "win32";
+
 describe("atomicReplace - preserved metadata", () => {
-  it("keeps the target's permission bits", async () => {
+  it.skipIf(NO_UNIX_MODES)("keeps the target's permission bits", async () => {
     const target = await seedTarget();
     await chmod(target, 0o640);
 

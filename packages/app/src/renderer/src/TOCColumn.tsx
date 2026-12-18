@@ -31,6 +31,7 @@ import { useMemo } from "react";
 import type { SectionData } from "../../shared/ipc.js";
 import { filterTreeForCompact } from "./compactFilter.js";
 import { useT } from "./i18n/i18n.js";
+import { useReaderMode } from "./readerMode/ReaderModeContext.js";
 import {
   buildSectionTree,
   filterSectionTree,
@@ -97,6 +98,8 @@ export function TOCColumn({
   onSectionContextMenu,
 }: Props): JSX.Element {
   const t = useT();
+  // Reader mode (card 214): a right-click opens no add/rename/delete menu.
+  const readerMode = useReaderMode();
   const tree = useMemo(() => buildSectionTree(sections), [sections]);
   // Compact-view filter runs BEFORE the free-text filter: the user's
   // filter should only see sections that are currently visible in the
@@ -198,7 +201,7 @@ export function TOCColumn({
                 isFiltering={isFiltering}
                 supplementIds={sectionsWithSupplement}
                 changedIds={sectionsWithChanges}
-                onContextMenu={onSectionContextMenu}
+                onContextMenu={readerMode ? undefined : onSectionContextMenu}
               />
             ))}
           </ul>
