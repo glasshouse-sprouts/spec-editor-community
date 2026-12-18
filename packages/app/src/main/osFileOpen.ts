@@ -53,6 +53,8 @@ import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { Channels } from "../shared/ipc.js";
 
 import { getDirty } from "./handlers/dirtyState.js";
+import { loadAllPrefs } from "./preferences.js";
+import { unsavedChangesDialogOptions } from "./unsavedChangesDialog.js";
 
 /** The one extension our installers claim. */
 const MOLIOSPEC_EXT = ".moliospec";
@@ -166,16 +168,10 @@ function deliverOpenPath(path: string): void {
   }
 
   void (async () => {
-    const result = await dialog.showMessageBox(win, {
-      type: "warning",
-      buttons: ["Save", "Discard changes", "Cancel"],
-      defaultId: 0,
-      cancelId: 2,
-      title: "Unsaved changes",
-      message: "You have unsaved changes.",
-      detail:
-        "Opening another file replaces the one you are working on. Choose Save to write your changes to disk first, Discard to lose them, or Cancel to stay where you are.",
-    });
+    const result = await dialog.showMessageBox(
+      win,
+      unsavedChangesDialogOptions("openFile", loadAllPrefs()),
+    );
     if (result.response === 0) {
       // Save → the renderer saves and, on success, opens the file.
       win.webContents.send(Channels.triggerSaveAndOpen, path);

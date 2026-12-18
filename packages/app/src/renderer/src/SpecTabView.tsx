@@ -32,6 +32,7 @@ import type {
   SectionData,
 } from "../../shared/ipc.js";
 import type { SectionKind } from "./edits.js";
+import type { EmptyWorkSpecTarget } from "./emptyWorkSpec/EmptyWorkSpecPanel.js";
 import type { LayoutMode } from "./layoutModePrefs.js";
 import type { PfbbChildContext } from "./pfbbChildContext.js";
 import { AlignedSpecView } from "./AlignedSpecView.js";
@@ -169,8 +170,8 @@ interface Props {
    * compare in progress, no dots. Forwarded straight to TOCColumn.
    */
   sectionsWithChanges?: ReadonlySet<number>;
-  /** SPLIT-Merge (#248) — passed through to SpecView's empty-state action. */
-  onFillFromStandard?: (() => void) | null;
+  /** Card 239 — passed through to SpecView's empty view. */
+  emptyWorkSpec?: EmptyWorkSpecTarget | null;
 }
 
 const EMPTY_IDS: ReadonlySet<number> = new Set();

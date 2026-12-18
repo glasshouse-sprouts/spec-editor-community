@@ -948,7 +948,12 @@ describe("buildBdbDocx — table-of-contents toggle", () => {
     // Front matter preserved.
     expect(docXml).toContain("Udarbejdet");
     // All four chapter headings present…
-    for (const h of ["Omfang", "Almene specifikationer", "Projektering", "Produktion"]) {
+    for (const h of [
+      "Omfang",
+      "Almene specifikationer",
+      "Projektering",
+      "Produktion",
+    ]) {
       expect(docXml).toContain(h);
     }
     // …and in document order.

@@ -128,10 +128,12 @@ export function useTabScrollPersistence(args: {
     };
   }, []);
 
-  /** Look up which known selector the given element matches. */
+  /** Look up which known selector the given scroll target matches.
+   *  When the page itself scrolls, the target is `document`, which has
+   *  no `matches` (card 221), so anything but an Element is no match. */
   const matchSelector = useCallback(
-    (el: HTMLElement | null): ScrollSelector | null => {
-      if (!el) return null;
+    (el: EventTarget | null): ScrollSelector | null => {
+      if (!(el instanceof Element)) return null;
       for (const sel of SCROLL_SELECTORS) {
         if (el.matches(sel)) return sel;
       }
@@ -227,9 +229,9 @@ export function useTabScrollPersistence(args: {
   // known selector list below.
   useEffect(() => {
     function onScroll(e: Event): void {
-      const target = e.target as HTMLElement | null;
+      const target = e.target;
       const sel = matchSelector(target);
-      if (!sel || !target) return;
+      if (!sel || !(target instanceof HTMLElement)) return;
       const tabMap: TabPositions = positionsRef.current[args.activeTabId] ?? {};
       tabMap[sel] = target.scrollTop;
       positionsRef.current[args.activeTabId] = tabMap;

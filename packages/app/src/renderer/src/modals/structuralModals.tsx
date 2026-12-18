@@ -20,6 +20,7 @@ import { useT } from "../i18n/i18n.js";
 import { compareCodeThenName, danishCollator } from "../sortHelpers.js";
 import { contractLabel } from "./contractModals.js";
 import { DialogError } from "./DialogError.js";
+import { saveShortcut } from "./ShortcutsCheatSheet.js";
 import { useEscToClose } from "./useEscToClose.js";
 
 export function DeleteTargetModal({
@@ -312,7 +313,7 @@ export function MoveWorkSpecModal({
         <p className="modal__body">
           {t("modal.moveWorkSpec.bodyPrefix")}{" "}
           <strong>{dialog.workSpecLabel}</strong>
-          {t("modal.moveWorkSpec.bodySuffix")} <kbd>⌘S</kbd>{" "}
+          {t("modal.moveWorkSpec.bodySuffix")} <kbd>{saveShortcut()}</kbd>{" "}
           {t("modal.moveWorkSpec.bodyAfterShortcut")}
         </p>
         <form

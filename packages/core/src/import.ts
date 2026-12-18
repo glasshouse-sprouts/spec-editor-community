@@ -50,6 +50,11 @@
 import type { Statement } from "better-sqlite3";
 
 import { CoreError } from "./errors.js";
+import {
+  assertEmptyTarget,
+  insertSections,
+  readWorkSpecSections,
+} from "./workSpecFill.js";
 import type { MoliospecHandle } from "./io.js";
 
 type PreparedStatement = Statement<unknown[]>;
@@ -1028,66 +1033,10 @@ export function fillEmptyWorkSpec(
   targetWorkSpecId: number,
   sourceWorkSpecId: number,
 ): FillEmptyWorkSpecResult {
-  const tgtDb = target.db;
-  const srcDb = source.db;
-
-  // 1. Target work area must exist.
-  const targetWsRow = tgtDb
-    .prepare("select id from work_spec where id = ? limit 1")
-    .get(targetWorkSpecId);
-  if (!targetWsRow) {
-    throw new CoreError(
-      "WORKSPEC_NOT_FOUND",
-      { side: "target", workSpecId: targetWorkSpecId },
-      `fillEmptyWorkSpec: target work_spec id=${targetWorkSpecId} not found.`,
-    );
-  }
-
-  // 2. Target work area must be empty (0 sections). Refuse loudly
-  //    otherwise — this surgical helper is only for the empty-shell
-  //    case. Mixing into an already-populated work area is the
-  //    `importFromMoliospec` flow's job.
-  const existingCount = (
-    tgtDb
-      .prepare(
-        "select count(*) as n from work_spec_section where work_spec_id = ?",
-      )
-      .get(targetWorkSpecId) as { n: number }
-  ).n;
-  if (existingCount > 0) {
-    throw new CoreError(
-      "FILL_TARGET_NOT_EMPTY",
-      { workSpecId: targetWorkSpecId, existingSectionCount: existingCount },
-      `fillEmptyWorkSpec: target work_spec id=${targetWorkSpecId} already has ${existingCount} sections; refusing to fill.`,
-    );
-  }
-
-  // 3. Source work area must exist.
-  const sourceWsRow = srcDb
-    .prepare("select id from work_spec where id = ? limit 1")
-    .get(sourceWorkSpecId);
-  if (!sourceWsRow) {
-    throw new CoreError(
-      "WORKSPEC_NOT_FOUND",
-      { side: "source", workSpecId: sourceWorkSpecId },
-      `fillEmptyWorkSpec: source work_spec id=${sourceWorkSpecId} not found.`,
-    );
-  }
-
-  // 4. Read the source's sections.
-  const sections = srcDb
-    .prepare(
-      "select id, section_no, heading, body, molio_section_guid, parent_id " +
-        "from work_spec_section where work_spec_id = ? order by id",
-    )
-    .all(sourceWorkSpecId) as Array<{
-    id: number;
-    section_no: number;
-    heading: string;
-    body: string | null;
-    molio_section_guid: string | null;
-    parent_id: number | null;
-  }>;
+  // 1-2. Target must exist and be empty (FILL_TARGET_NOT_EMPTY).
+  assertEmptyTarget(target.db, targetWorkSpecId);
+  // 3-4. Source must exist and have sections.
+  const sections = readWorkSpecSections(source, sourceWorkSpecId);
   if (sections.length === 0) {
     throw new CoreError(
       "FILL_SOURCE_EMPTY",
@@ -1095,40 +1044,10 @@ export function fillEmptyWorkSpec(
       `fillEmptyWorkSpec: source work_spec id=${sourceWorkSpecId} has no sections to copy.`,
     );
   }
-
-  // 5. Two-pass insert with parent_id remap, all inside a single
-  //    transaction so partial failures roll back cleanly.
-  const insertSection = tgtDb.prepare(
-    "insert into work_spec_section (" +
-      "work_spec_id, section_no, heading, body, molio_section_guid, parent_id" +
-      ") values (?, ?, ?, ?, ?, null)",
-  );
-  const updateParent = tgtDb.prepare(
-    "update work_spec_section set parent_id = ? where id = ?",
-  );
-
-  const tx = tgtDb.transaction(() => {
-    const idMap: Record<number, number> = {};
-    for (const s of sections) {
-      const r = insertSection.run(
-        targetWorkSpecId,
-        s.section_no,
-        s.heading,
-        s.body ?? "",
-        s.molio_section_guid,
-      );
-      idMap[s.id] = Number(r.lastInsertRowid);
-    }
-    for (const s of sections) {
-      if (s.parent_id == null) continue;
-      const mappedParent = idMap[s.parent_id];
-      if (mappedParent == null) continue; // orphan parent in source — leave null
-      const mappedChild = idMap[s.id];
-      if (mappedChild == null) continue;
-      updateParent.run(mappedParent, mappedChild);
-    }
-  });
-  tx();
-
+  // 5. Two-pass insert with parent_id remap in one transaction, so a
+  //    partial failure rolls back cleanly.
+  target.db.transaction(() => {
+    insertSections(target.db, targetWorkSpecId, sections);
+  })();
   return { sectionsCopied: sections.length };
 }

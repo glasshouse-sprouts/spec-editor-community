@@ -1,14 +1,28 @@
 /**
  * Automatic updates.
  *
- * The app checks the release feed, downloads a new version in the
- * background, and installs it the next time the user quits. That last
- * part is the whole design: the app edits files, and a restart in the
- * middle of an unsaved change is the worst thing an update could do to
- * someone. So nothing here ever restarts the app on its own.
+ * The app checks the release feed and downloads a new version in the
+ * background. The app edits files, and a restart in the middle of an
+ * unsaved change is the worst thing an update could do to someone. So
+ * nothing here ever restarts the app on its own.
  *
- * There is exactly one way to restart early - the user asking for it -
- * and even that is refused while there are unsaved edits.
+ * How the new version gets installed differs per platform (card 212):
+ *
+ *   - macOS: the next time the user quits, as before.
+ *   - Windows: only when the user presses "Restart and install now".
+ *     The quiet install at quit runs without administrator rights, and
+ *     in a per-machine installation (Program Files) it failed with
+ *     "The specified path does not exist" - nothing installed, nobody
+ *     told. The renderer shows a card when an update is ready, and a
+ *     toolbar button until the user installs or skips it.
+ *     See `installsOnQuit` in shared/ipc.ts.
+ *
+ * Restarting into the update is refused while there are unsaved edits,
+ * on both platforms.
+ *
+ * A release can be marked critical in the feed (`critical: true` at
+ * the top of latest.yml). A critical update cannot be skipped. See
+ * `isCriticalUpdate` below and docs/RELEASE_PROCEDURE.md.
  *
  * What runs when
  * --------------
@@ -31,8 +45,15 @@
  * showing an error nobody can act on.
  */
 
-import { existsSync } from "node:fs";
-import { join } from "node:path";
+import {
+  appendFileSync,
+  existsSync,
+  mkdirSync,
+  renameSync,
+  statSync,
+} from "node:fs";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 
 import { app, BrowserWindow, ipcMain } from "electron";
 // electron-updater ships CommonJS. A named import fails at runtime in
@@ -42,6 +63,7 @@ import electronUpdater from "electron-updater";
 
 import {
   Channels,
+  installsOnQuit,
   type InstallUpdateResult,
   type UpdateState,
 } from "../shared/ipc.js";
@@ -58,7 +80,35 @@ const FIRST_CHECK_DELAY_MS = 20_000;
 /** And then this often, for sessions that stay open for days. */
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 
+/** Name of the log file, in the app's log folder (card 212, 2D). */
+const LOG_FILE_NAME = "updater.log";
+
+/** Past this size the log is moved to `updater.old.log` and started
+ *  over, so it can never grow without bound. Updates are rare; a
+ *  megabyte holds months of them. */
+const LOG_MAX_BYTES = 1024 * 1024;
+
 let state: UpdateState = { kind: "idle" };
+
+/**
+ * The last update that finished downloading, kept apart from `state`.
+ *
+ * On Windows the downloaded update waits for the user, and the card
+ * and toolbar button that offer it live as long as the state says
+ * "ready". A later check that fails - the laptop went offline - must
+ * not wipe that out: the installer is still on disk and still
+ * installable. So a failed check falls back to this.
+ */
+let downloaded: Extract<UpdateState, { kind: "ready" }> | null = null;
+
+/** Where the updater writes, once `initAppUpdater` has set it up. */
+type UpdaterLogger = {
+  info(message?: unknown): void;
+  warn(message?: unknown): void;
+  error(message?: unknown): void;
+  debug(message: string): void;
+};
+let log: UpdaterLogger | null = null;
 
 /** Tell every open window where we are. Cheap, and it means a panel
  *  opened halfway through a download shows the truth. */
@@ -97,6 +147,102 @@ export function describeUpdateError(err: unknown): UpdateState {
   return { kind: "error", message };
 }
 
+/**
+ * Is this update marked critical in the feed?
+ *
+ * electron-updater hands over the WHOLE parsed latest.yml, not just
+ * the fields it knows: `parseUpdateInfo` (providers/Provider.js) is a
+ * plain `js-yaml` load, the result is the `info` passed to
+ * `update-available`, and `update-downloaded` gets `{...updateInfo,
+ * downloadedFile}` (AppUpdater.js, `executeDownload`). Both feeds go
+ * through it: GenericProvider for bskriver's bucket, GitHubProvider
+ * for Community's GitHub Release.
+ *
+ * Only the literal boolean `true` counts. Missing means not critical,
+ * and so does anything else - `"yes"`, `"true"` in quotes, `1` - so a
+ * typo in the feed can never take the "skip this version" choice away
+ * from users by accident.
+ *
+ * Exported for tests.
+ */
+export function isCriticalUpdate(info: unknown): boolean {
+  return (
+    typeof info === "object" &&
+    info !== null &&
+    (info as { critical?: unknown }).critical === true
+  );
+}
+
+/**
+ * Replace the user's home folder with `~` in a log line.
+ *
+ * The log is something a user may send us. electron-updater writes
+ * full paths (the cache folder, the installer), and on both platforms
+ * those start with the home folder, which carries the user's name.
+ * Matched without regard to case and slash direction, because Windows
+ * paths come in both.
+ *
+ * Exported for tests.
+ */
+export function redactHome(line: string, home: string): string {
+  if (!home) return line;
+  const variants = new Set([home, home.replace(/\\/g, "/")]);
+  let out = line;
+  for (const v of variants) {
+    const escaped = v.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    // Only a whole folder name: "/Users/tor" must not eat the start
+    // of "/Users/tore".
+    out = out.replace(new RegExp(`${escaped}(?=$|[\\\\/\\s"'])`, "gi"), "~");
+  }
+  return out;
+}
+
+/**
+ * A logger for electron-updater that appends to a file.
+ *
+ * Until card 212 the updater logged to the console only, which in a
+ * packaged app goes nowhere. The Windows test then had nothing to read
+ * when the install at quit failed. Now every line lands in
+ * `updater.log` in the app's log folder.
+ *
+ * Never throws: a log that cannot be written must not take updating
+ * down with it.
+ *
+ * Exported for tests.
+ */
+export function makeFileLogger(
+  file: string,
+  home: string,
+  now: () => Date = () => new Date(),
+): UpdaterLogger {
+  const write = (level: string, message: unknown): void => {
+    try {
+      const text =
+        message instanceof Error
+          ? (message.stack ?? message.message)
+          : String(message);
+      const line = `${now().toISOString()} ${level} ${redactHome(text, home)}\n`;
+      mkdirSync(dirname(file), { recursive: true });
+      try {
+        if (statSync(file).size > LOG_MAX_BYTES) {
+          renameSync(file, file.replace(/\.log$/, ".old.log"));
+        }
+      } catch {
+        // No file yet: nothing to rotate.
+      }
+      appendFileSync(file, line, "utf8");
+    } catch {
+      // Ignored on purpose, see above.
+    }
+  };
+  return {
+    info: (m) => write("info ", m),
+    warn: (m) => write("warn ", m),
+    error: (m) => write("error", m),
+    debug: (m) => write("debug", m),
+  };
+}
+
 /** Run a check, mapping every outcome onto the state machine. */
 async function check(): Promise<UpdateState> {
   if (state.kind === "checking" || state.kind === "downloading") return state;
@@ -121,21 +267,40 @@ async function check(): Promise<UpdateState> {
     // The `update-available` / `download-progress` / `update-downloaded`
     // events below carry it from here.
   } catch (err) {
-    setState(describeUpdateError(err));
+    log?.warn(`check failed: ${String(err)}`);
+    setState(downloaded ?? describeUpdateError(err));
   }
   return state;
 }
 
 /**
+ * The check that runs on a timer. Skipped while an update is waiting:
+ * a check can only take the "ready" state away for a moment (it passes
+ * through "checking"), and on Windows that state is what keeps the
+ * card and the toolbar button on screen. The user can still check by
+ * hand in the About panel.
+ */
+function scheduledCheck(): void {
+  if (state.kind === "ready") return;
+  void check();
+}
+
+/**
  * Restart into the downloaded version, if that is safe.
  *
- * Refused while the editor holds unsaved edits. The update is already
- * on disk and installs on the next ordinary quit, so refusing costs
- * the user nothing and protects the one thing that cannot be undone.
+ * Refused while the editor holds unsaved edits. The update stays on
+ * disk either way: on macOS it installs on the next ordinary quit, on
+ * Windows the card and the toolbar button keep offering it. Refusing
+ * costs the user nothing and protects the one thing that cannot be
+ * undone.
  */
 function installNow(): InstallUpdateResult {
   if (state.kind !== "ready") return { kind: "notReady" };
-  if (getDirty()) return { kind: "unsaved" };
+  if (getDirty()) {
+    log?.info("install now refused: unsaved changes");
+    return { kind: "unsaved" };
+  }
+  log?.info(`install now: restarting into ${state.version}`);
   // `isSilent: false` on Windows shows the installer's progress rather
   // than a frozen desktop; `isForceRunAfter: true` brings the app back
   // up, which is what "restart" promises.
@@ -169,9 +334,10 @@ export function initAppUpdater(): void {
   // user nothing but bandwidth. INSTALLING without asking is what we
   // refuse to do.
   autoUpdater.autoDownload = true;
-  // The quiet heart of the feature: the new version is put in place
-  // when the app closes, so an update never interrupts anything.
-  autoUpdater.autoInstallOnAppQuit = true;
+  // macOS: the new version is put in place when the app closes, so an
+  // update never interrupts anything. Windows: never at quit, only when
+  // the user asks (card 212) - see `installsOnQuit`.
+  autoUpdater.autoInstallOnAppQuit = installsOnQuit(process.platform);
 
   // The event payloads are annotated with just the fields we read
   // rather than electron-updater's own types. Narrower, and it keeps
@@ -195,14 +361,22 @@ export function initAppUpdater(): void {
     });
   });
   autoUpdater.on("update-downloaded", (info: { version: string }) => {
-    console.log(
-      "[main] update downloaded, will install on quit:",
-      info.version,
+    downloaded = {
+      kind: "ready",
+      version: info.version,
+      critical: isCriticalUpdate(info),
+    };
+    const how = autoUpdater.autoInstallOnAppQuit
+      ? "will install on quit"
+      : "waiting for the user";
+    console.log(`[main] update downloaded, ${how}:`, info.version);
+    log?.info(
+      `update ${info.version} ready (critical: ${downloaded.critical}), ${how}`,
     );
-    setState({ kind: "ready", version: info.version });
+    setState(downloaded);
   });
   autoUpdater.on("error", (err: unknown) => {
-    setState(describeUpdateError(err));
+    setState(downloaded ?? describeUpdateError(err));
   });
 
   ipcMain.handle(Channels.getUpdateState, () => getUpdateState());
@@ -231,6 +405,19 @@ export function initAppUpdater(): void {
     return;
   }
 
+  // Only a build that actually updates gets a log file - a development
+  // run would otherwise write one next to the installed app's.
+  try {
+    log = makeFileLogger(join(app.getPath("logs"), LOG_FILE_NAME), homedir());
+    autoUpdater.logger = log;
+    log.info(
+      `updater started: version ${app.getVersion()}, ${process.platform}, ` +
+        `install on quit: ${autoUpdater.autoInstallOnAppQuit}`,
+    );
+  } catch (err) {
+    console.warn("[main] updater log not available:", err);
+  }
+
   setTimeout(() => void check(), FIRST_CHECK_DELAY_MS);
-  setInterval(() => void check(), CHECK_INTERVAL_MS);
+  setInterval(scheduledCheck, CHECK_INTERVAL_MS);
 }

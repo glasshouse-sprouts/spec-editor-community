@@ -1,8 +1,9 @@
 /**
- * Pure sort helpers for control-plan rows (main side).
+ * Pure sort helpers for control-plan rows.
  *
  * Extracted into its own module so we can unit-test it without booting
- * Electron or SQLite. Used by `groupControlPlanRows` in `index.ts`.
+ * Electron or SQLite. Used by `groupControlPlanRows` in `buildFilePayload.ts`
+ * (moved from `main/` with it, card 202).
  *
  * Why a custom comparator?
  *   `section_no` is stored as free text in Molio — it can be "1", "1.2",

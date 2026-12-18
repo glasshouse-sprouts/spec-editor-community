@@ -346,6 +346,140 @@ button.license-pill--error:hover {
   }
 }
 
+/* Card 212 — "update ready" on Windows (approved mockup, variant B).
+ *  .update-card   the card in the bottom-right corner. Not a dialog:
+ *                 no backdrop, takes no focus, sits below modals
+ *                 (z-index 200) so a dialog the user opens covers it.
+ *  .update-pill   the toolbar button after "Wait", next to the license
+ *                 dot. Green, or amber for a critical update (the
+ *                 amber is .license-pill--warn's).
+ *  The primary button is --c-accent-strong, not --c-accent: white text
+ *  on the lighter green does not reach 4.5:1. */
+.update-card {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 150;
+  width: 380px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border-strong);
+  border-radius: 10px;
+  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.18);
+  font-size: 13px;
+  color: var(--c-text);
+}
+.update-card--critical {
+  background: #fcf0d9;
+  border-color: #efc97f;
+}
+.update-card__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.update-card__icon {
+  flex-shrink: 0;
+  color: #3f6f2a;
+}
+.update-card--critical .update-card__icon {
+  color: #92400e;
+}
+.update-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.update-card__text {
+  margin: 0;
+  line-height: 1.5;
+}
+.update-card__detail {
+  color: #55544f;
+}
+.update-card--critical .update-card__detail {
+  color: #5a4a33;
+}
+.update-card__primary,
+.update-card__wait,
+.update-card__skip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 13px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.update-card__primary {
+  width: 100%;
+  border: 1px solid var(--c-accent-strong);
+  background: var(--c-accent-strong);
+  color: #fff;
+  font-weight: 600;
+}
+.update-card__primary:hover:not(:disabled) {
+  filter: brightness(1.1);
+}
+.update-card__primary:disabled {
+  background: #d5e2cc;
+  border-color: #c3d6b6;
+  color: #4a5a40;
+  cursor: not-allowed;
+}
+.update-card__row {
+  display: flex;
+  gap: 8px;
+}
+.update-card__wait {
+  flex: 1;
+  border: 1px solid var(--c-border-strong);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+.update-card__wait:hover {
+  background: var(--c-bg-elev);
+}
+.update-card__skip {
+  flex: 1.6;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #4b4a47;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.update-pill {
+  /* After the license dot, although it comes first in App.tsx (kept
+   * there so the Community straddler patch applies). */
+  order: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 12px 0 9px;
+  border-radius: 14px;
+  border: 1px solid #8fc177;
+  background: #eaf2e3;
+  color: #2f5a1e;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.update-pill:hover {
+  filter: brightness(0.97);
+}
+.update-pill--critical {
+  color: #92400e; /* amber-800, as .license-pill--warn */
+  background: #fef3c7; /* amber-100 */
+  border-color: #fcd34d; /* amber-300 */
+}
+
 /* Slice "Version compare" — banner shown beneath the top header
  * whenever a Version reference file is loaded. Subtle stripe so it
  * doesn't compete with the spec content but the user can always see
@@ -602,25 +736,6 @@ button.license-pill--error:hover {
   font-weight: 600;
   color: var(--c-text-muted);
 }
-/* RELEASE-A7 — Glasshouse account section in Settings. */
-.glasshouse-account {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.glasshouse-account__line {
-  margin: 0;
-  font-size: 13px;
-}
-.glasshouse-account__line--muted {
-  color: var(--c-text-muted);
-  font-size: 12px;
-}
-.glasshouse-account__actions {
-  margin-top: 6px;
-  display: flex;
-  gap: 8px;
-}
 /* RELEASE-A-UX2 — inline "Sign in" button in the reference panel
  *  when the panel can't load content because no one's signed in. */
 .ref-panel__no-config {
@@ -628,18 +743,6 @@ button.license-pill--error:hover {
   flex-direction: column;
   gap: 6px;
   align-items: flex-start;
-}
-.ref-panel__sign-in-link {
-  background: transparent;
-  border: 1px solid currentColor;
-  border-radius: 4px;
-  padding: 4px 10px;
-  font: inherit;
-  color: inherit;
-  cursor: pointer;
-}
-.ref-panel__sign-in-link:hover {
-  background: rgba(0, 0, 0, 0.05);
 }
 .merge-modal__no-conflicts {
   font-size: 13px;
@@ -5699,6 +5802,12 @@ button.counter--clickable:focus-visible {
   max-width: 680px;
 }
 
+/* Card 241, round 2: the export options dialog is as wide as its mockup
+ * (760 px), so each row of colours, "Alle" first, stays on one line. */
+.modal.modal--wide.export-options-modal {
+  max-width: 760px;
+}
+
 /* Slice 10K.8 — GlobalAttachmentsModal uses this to be 50 % bigger in
  * both directions than .modal--wide. 560→840 min-width, 680→1020
  * max-width, plus an explicit min-height so the shell always occupies
@@ -5717,6 +5826,84 @@ button.counter--clickable:focus-visible {
 .modal.modal--xl > .modal__body {
   flex: 1 1 auto;
   overflow-y: auto;
+}
+
+/* Card 250 — Settings in tabs (mockup): a column of tabs on the left,
+ * the chosen tab's panel on the right, Close under the panel. One
+ * width for every tab, so the dialog does not jump when the user
+ * switches. */
+.modal.modal--xl.settings-dialog {
+  flex-direction: row;
+  width: min(1020px, 92vw);
+  min-width: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.settings-dialog__nav {
+  flex: none;
+  width: 190px;
+  box-sizing: border-box;
+  padding: 24px 12px;
+  background: var(--c-bg-elev);
+  border-right: 1px solid var(--c-border);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-dialog__nav [role="tablist"] {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.settings-dialog__title {
+  margin: 0;
+  padding: 0 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.settings-dialog__tab {
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.settings-dialog__tab:hover {
+  background: var(--c-hover);
+}
+
+.settings-dialog__tab--active,
+.settings-dialog__tab--active:hover {
+  background: var(--c-bg);
+  color: var(--c-text);
+  font-weight: 600;
+}
+
+.settings-dialog__main {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 24px 28px 20px;
+}
+
+.settings-dialog__panel {
+  flex: 1 1 auto;
+  overflow-y: auto;
+}
+
+.settings-dialog__panel-title {
+  margin: 0 0 16px;
+  font-size: 22px;
+  font-weight: 600;
 }
 
 /* IMP-API — Unified import source picker (modal). 80% × 80%
@@ -6841,14 +7028,9 @@ button.counter--clickable:focus-visible {
   flex: 1;
 }
 
-/* SPLIT-Merge (#248) — empty-spec placeholder action.
- *
- * Visible only inside SpecView when the section tree is empty AND
- * the parent passes `onFillFromStandard`. Styled as a green text
- * link to match the app's accent. Generous vertical breathing room
- * gives the empty card a less "afskåret" feel without forcing the
- * outer surface to grow.
- */
+/* Empty spec: the "ingen afsnit" hint, for BDBs and in Reader mode.
+ * Generous vertical breathing room gives the empty card a less
+ * "afskåret" feel without forcing the outer surface to grow. */
 .spec-view__empty {
   display: flex;
   flex-direction: column;
@@ -6857,25 +7039,251 @@ button.counter--clickable:focus-visible {
   padding-bottom: 20px;
 }
 
-.spec-view__empty-link {
-  background: none;
-  border: none;
-  padding: 0;
+/* Card 239 — the empty arbejdsbeskrivelse's view (EmptyWorkSpecPanel,
+ * and in bskriver molio/MolioStandardChoices). Only the app's own
+ * colours. The green button uses --c-accent-strong: white text on it
+ * is 4.46:1, on --c-accent only 2.65:1 (card 239 notes both). Buttons
+ * are at least 44 px high. */
+.empty-ws {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 760px;
+  margin-bottom: 24px;
+  padding: 24px 28px;
+  background: #fff;
+  border: 1px solid var(--c-border);
+  border-radius: 10px;
+}
+
+.empty-ws h3 {
   margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.empty-ws__intro {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.empty-ws__intro p,
+.empty-ws__lead {
+  margin: 0;
+  line-height: 1.5;
+  color: var(--c-text-muted);
+}
+
+.empty-ws__molio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.empty-ws__choice {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px;
+  border: 1px solid var(--c-border);
+  border-radius: 8px;
+}
+
+.empty-ws__choice--recommended {
+  padding: 18px 20px;
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent);
+}
+
+.empty-ws__choice-text,
+.empty-ws__drop-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.empty-ws__badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--c-accent-strong);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.empty-ws__choice-title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.empty-ws__muted {
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.empty-ws__button {
+  min-height: 44px;
+  padding: 0 18px;
+  font: inherit;
+  font-size: 14px;
+  color: var(--c-text);
+  background: var(--c-bg);
+  border: 1px solid var(--c-border-strong);
+  border-radius: 6px;
   cursor: pointer;
-  color: var(--c-accent);
-  text-decoration: underline;
-  font-size: inherit;
-  font-family: inherit;
+}
+
+.empty-ws__button:hover:not(:disabled) {
+  background: var(--c-hover);
+}
+
+.empty-ws__button--primary {
+  font-weight: 600;
+  color: #fff;
+  background: var(--c-accent-strong);
+  border-color: var(--c-accent-strong);
+}
+
+.empty-ws__button--primary:hover:not(:disabled) {
+  background: var(--c-accent-strong);
+  filter: brightness(0.92);
+}
+
+.empty-ws__button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.empty-ws__button:focus-visible,
+.empty-ws__link:focus-visible,
+.empty-ws__help:focus-visible {
+  outline: 2px solid var(--c-accent-strong);
+  outline-offset: 2px;
+}
+
+.empty-ws__divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+  color: var(--c-text-muted);
+}
+
+.empty-ws__divider::before,
+.empty-ws__divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--c-border);
+}
+
+.empty-ws__drop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 20px;
+  background: var(--c-bg);
+  border: 2px dashed var(--c-border-strong);
+  border-radius: 8px;
+}
+
+.empty-ws__drop--hover {
+  background: var(--c-accent-soft);
+  border-color: var(--c-accent);
+}
+
+.empty-ws__drop-icon {
+  flex: none;
+  color: var(--c-text-muted);
+}
+
+.empty-ws__drop-title {
+  font-size: 14px;
   font-weight: 500;
 }
 
-.spec-view__empty-link:hover {
+.empty-ws__pick p {
+  margin: 0 0 8px;
+}
+
+.empty-ws__pick ul {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.empty-ws__access,
+.empty-ws__error {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.empty-ws__error {
+  color: var(--c-danger, #a03a2a);
+}
+
+.empty-ws__link {
+  padding: 0;
+  font: inherit;
+  color: var(--c-accent-strong);
+  text-decoration: underline;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.empty-ws__help {
+  align-self: flex-start;
+  font-size: 13px;
   color: var(--c-accent-strong);
 }
 
-.spec-view__empty-link:focus-visible {
-  outline: 2px solid var(--c-accent);
+/* The message after a fill: "Indsat N afsnit fra …" + Fortryd. The
+ * region is always mounted (role="status") and empty until a fill. */
+.fill-message-region {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  z-index: 150; /* under modals (200) */
+  transform: translateX(-50%);
+}
+
+.fill-message {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 8px 8px 8px 18px;
+  font-size: 14px;
+  color: #fff;
+  background: var(--c-text);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(20, 20, 19, 0.25);
+}
+
+.fill-message__undo {
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 600;
+  color: #fff;
+  background: transparent;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.fill-message__undo:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.fill-message__undo:focus-visible {
+  outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
@@ -6974,5 +7382,148 @@ button.counter--clickable:focus-visible {
  * so it reads as an explanation rather than as a result. */
 .about__hint {
   margin: 0 0 8px 0;
+  font-size: 12px;
+}
+
+/* Card 219 — search field in the toolbar and its result list
+ * (search/SearchBox.tsx). Mockup approved by the owner 2026-11-08. */
+.search {
+  position: relative;
+  margin-right: 6px;
+}
+.search__field {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 220px;
+  height: 28px;
+  padding: 0 6px 0 8px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 6px;
+  background: var(--c-bg);
+}
+.search__field:focus-within {
+  border-color: var(--c-accent);
+  box-shadow: 0 0 0 2px var(--c-accent-soft);
+}
+.search__icon {
+  color: var(--c-text-muted);
+  flex-shrink: 0;
+}
+.search__input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  font: inherit;
+  font-size: 13px;
+  color: var(--c-text);
+}
+.search__input::-webkit-search-cancel-button {
+  display: none;
+}
+/* Folded: an icon button. A query left in it gives it a green edge. */
+.app__header .search__button.has-query {
+  border-color: var(--c-accent);
+  color: var(--c-accent-strong);
+}
+.search__clear {
+  display: flex;
+  border: 0;
+  background: transparent;
+  color: var(--c-text-muted);
+  cursor: pointer;
+  padding: 2px;
+  border-radius: 4px;
+}
+.search__clear:hover {
+  background: var(--c-hover);
+}
+.search__panel {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 50;
+  width: 420px;
+  max-height: min(70vh, 560px);
+  overflow-y: auto;
+  background: var(--c-bg);
+  border: 1px solid var(--c-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(20, 20, 19, 0.12);
+  font-size: 13px;
+  color: var(--c-text);
+}
+.search__summary {
+  display: flex;
+  justify-content: space-between;
+  padding: 8px 12px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+.search__group {
+  border-top: 1px solid var(--c-border);
+  padding-bottom: 4px;
+}
+.search__group-head {
+  padding: 8px 12px 4px;
+  font-size: 12px;
+  color: var(--c-text-muted);
+}
+.search__hit {
+  padding: 6px 12px 8px 24px;
+  cursor: pointer;
+}
+.search__hit.is-active {
+  background: var(--c-accent-soft);
+}
+.search__hit-no {
+  color: var(--c-text-muted);
+}
+.search__hit-where {
+  font-size: 11px;
+  color: var(--c-text-muted);
+}
+.search__hit-snippet {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--c-text-muted);
+}
+.search__mark {
+  background: var(--palette-yellow);
+  color: var(--c-text);
+  border-radius: 2px;
+  padding: 0 1px;
+}
+.search__more {
+  display: block;
+  margin: 0 0 4px 24px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  color: var(--c-accent-strong);
+  cursor: pointer;
+}
+.search__more:hover {
+  text-decoration: underline;
+}
+
+/* Card 222 — the "Log ind hos Molio" dialog: "Husk mig" (card 250) and
+   the note under it. */
+.molio-login__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 13px;
+}
+
+.molio-login__note {
+  margin: 4px 0 0;
+  color: var(--c-text-muted);
   font-size: 12px;
 }

@@ -296,6 +296,15 @@ export interface BuildSpecPdfArgs {
    */
   stripBody?: (html: string) => string;
   /**
+   * Card 241 — "Udelad tekst med disse farver". Removes the runs in the
+   * chosen colours, text and all (`omitMarkedText`). Unlike
+   * `stripBody` it runs on the section list BEFORE the Compact filter,
+   * so a section whose text was all omitted counts as empty and Compact
+   * hides it; without Compact its heading stays with no text. Also
+   * applied to PFBB child supplements. Undefined → nothing omitted.
+   */
+  omitBody?: (html: string) => string;
+  /**
    * Prefix for the pdfmake node ids on section headings (the TOC and
    * the PFBB note page jump to them). pdfmake throws "Node id '...'
    * already exists" on a duplicate id anywhere in ONE document, and
@@ -329,13 +338,33 @@ export function buildSpecPdf(args: BuildSpecPdfArgs): TDocumentDefinitions {
     reserveCoverPage = false,
     includeToc = true,
     compact = false,
-    sections,
     attachments,
-    pfbbChildOverlay,
     htmlConverter,
     stripBody,
+    omitBody,
     destIdPrefix = "",
   } = args;
+
+  // Card 241: omit the chosen colours from the section bodies first, so
+  // the Compact filter below judges emptiness on what will be printed.
+  // PFBB child supplements get the same pass, so the note page and the
+  // body agree on which sections still have a supplement. Because the
+  // omit pass runs before `stripBody` (in `convert` below), "Udelad"
+  // wins over "Skjul" for the same colour (owner decision 5).
+  const sections = omitBody
+    ? args.sections.map((s) => (s.body ? { ...s, body: omitBody(s.body) } : s))
+    : args.sections;
+  const pfbbChildOverlay =
+    omitBody && args.pfbbChildOverlay
+      ? {
+          ...args.pfbbChildOverlay,
+          supplementBodyBySectionId: Object.fromEntries(
+            Object.entries(args.pfbbChildOverlay.supplementBodyBySectionId).map(
+              ([id, body]) => [id, omitBody(body)],
+            ),
+          ),
+        }
+      : args.pfbbChildOverlay;
 
   // Wrap the htmlConverter once so every call inside the builder
   // applies the optional hide-marks pre-pass without sprinkling the

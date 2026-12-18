@@ -52,7 +52,11 @@ const GROUPS: ReadonlyArray<ShortcutGroup> = [
   },
   {
     titleKey: "shortcuts.group.navigation",
-    rows: [{ labelKey: "shortcuts.tabSwitch", combo: ["Mod", "1–9"] }],
+    rows: [
+      { labelKey: "shortcuts.tabSwitch", combo: ["Mod", "1–9"] },
+      // The search field (card 219); same word as its button's label.
+      { labelKey: "shortcuts.search", combo: ["Mod", "F"] },
+    ],
   },
   {
     titleKey: "shortcuts.group.app",
@@ -75,11 +79,30 @@ function formatToken(token: string, isMac: boolean): string {
   return token;
 }
 
+/**
+ * A shortcut as the user's platform writes it: ["Mod", "S"] is "⌘S" on
+ * a Mac and "Ctrl+S" on Windows and Linux. Also used by dialogs that
+ * mention a shortcut in their text (card 210).
+ */
+export function formatShortcut(
+  combo: ReadonlyArray<string>,
+  platform: string | undefined,
+): string {
+  const isMac = platform === "darwin";
+  return combo.map((tok) => formatToken(tok, isMac)).join(isMac ? "" : "+");
+}
+
+/** The save shortcut that dialogs mention ("changes are saved with
+ *  ⌘S"): "⌘S" on a Mac, "Ctrl+S" on Windows and Linux (card 210). */
+export function saveShortcut(): string {
+  return formatShortcut(["Mod", "S"], window.molio?.platform);
+}
+
 export function ShortcutsCheatSheet({
   onClose,
 }: ShortcutsCheatSheetProps): JSX.Element {
   const t = useT();
-  const isMac = window.molio.platform === "darwin";
+  const platform = window.molio.platform;
   useEscToClose(onClose);
 
   return (
@@ -132,9 +155,7 @@ export function ShortcutsCheatSheet({
                           fontSize: "0.875rem",
                         }}
                       >
-                        {r.combo
-                          .map((tok) => formatToken(tok, isMac))
-                          .join(isMac ? "" : "+")}
+                        {formatShortcut(r.combo, platform)}
                       </td>
                     </tr>
                   ))}

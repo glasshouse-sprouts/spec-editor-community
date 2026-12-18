@@ -41,6 +41,12 @@ import {
   type ExportSelection,
 } from "./exportTree.js";
 import type { MarkKind } from "./highlights/markKinds.js";
+import {
+  omitMarkedText,
+  type ExportMarkOptions,
+} from "./highlights/omitMarkedText.js";
+import { isEmptyBody } from "./compactFilter.js";
+import type { OmitSummary } from "./modals/ExportOptionsModal.js";
 import { friendlyErrorForDialog } from "./i18n/friendlyError.js";
 import { t as tStatic } from "./i18n/i18n.js";
 import { renderVersionSummaryPdf } from "./pdf/renderPdf.js";
@@ -103,6 +109,20 @@ export interface ExportController {
    */
   hideMarkKinds: ReadonlySet<MarkKind>;
   setHideMarkKinds: (next: ReadonlySet<MarkKind>) => void;
+  /**
+   * Card 241 — mark kinds chosen under "Udelad tekst med disse farver".
+   * Text in these colours is left out of the PDF and Word export, text
+   * and all; Compact then hides sections left empty. Session-only, like
+   * `hideMarkKinds`. Both sets also reach the Word export (through the
+   * `onExportDocx` options), not only PDF.
+   */
+  omitMarkKinds: ReadonlySet<MarkKind>;
+  setOmitMarkKinds: (next: ReadonlySet<MarkKind>) => void;
+  /**
+   * Count the sections the given omit choice touches in the loaded
+   * file, for the line under the dialog's omit group.
+   */
+  summarizeOmit: (kinds: ReadonlySet<MarkKind>) => OmitSummary;
 }
 
 export function useExportController(
@@ -131,7 +151,7 @@ export function useExportController(
       | { kind: "workSpec"; id: number }
       | { kind: "cp"; id: number }
     >,
-    opts: { compact: boolean; includeToc: boolean },
+    opts: { compact: boolean; includeToc: boolean } & ExportMarkOptions,
   ) => void,
 ): ExportController {
   // Include-cover-page persists across opens so the user's preferred
@@ -151,6 +171,10 @@ export function useExportController(
   const [hideMarkKinds, setHideMarkKinds] = useState<ReadonlySet<MarkKind>>(
     () => new Set<MarkKind>(),
   );
+  // Card 241 — "Udelad tekst med disse farver". Same lifetime as above.
+  const [omitMarkKinds, setOmitMarkKinds] = useState<ReadonlySet<MarkKind>>(
+    () => new Set<MarkKind>(),
+  );
   // Version-compare flags. Both default off — see slice intake: the
   // user opts in even when a reference is loaded.
   const [markChanges, setMarkChanges] = useState(false);
@@ -161,6 +185,15 @@ export function useExportController(
   // Custom-cover engine (Glasshouse-only; no-op default in Community).
   // Resolved once per export, then injected into each job's build opts.
   const coverEngine = useCoverEngine();
+
+  const summarizeOmit = useMemo(
+    () =>
+      (kinds: ReadonlySet<MarkKind>): OmitSummary =>
+        data
+          ? summarizeOmittedSections(data, kinds)
+          : { sections: 0, emptied: 0 },
+    [data],
+  );
 
   const [open, setOpen] = useState(false);
   const [selection, setSelection] = useState<ExportSelection>(() =>
@@ -218,6 +251,7 @@ export function useExportController(
       compact,
       includeToc,
       hideMarkKinds,
+      omitMarkKinds,
       markChanges:
         markChanges && referenceFile && versionFormat
           ? {
@@ -449,7 +483,13 @@ export function useExportController(
         onExport: () => {
           void handleExport();
         },
-        onExportDocx,
+        // Card 241: the colour choices of the Export options dialog
+        // apply to Word too, so they ride along with the modal's own
+        // options. The modal itself does not know about them.
+        onExportDocx: onExportDocx
+          ? (refs, opts) =>
+              onExportDocx(refs, { ...opts, hideMarkKinds, omitMarkKinds })
+          : undefined,
         status,
         // Task 174: the cover editor opened from here binds its pick to
         // this project. The modal is only opened with a file loaded; ""
@@ -466,5 +506,38 @@ export function useExportController(
     hasTargets,
     hideMarkKinds,
     setHideMarkKinds,
+    omitMarkKinds,
+    setOmitMarkKinds,
+    summarizeOmit,
   };
+}
+
+/**
+ * Card 241 — how many sections of the loaded file (work areas and BDBs)
+ * have text in one of `kinds`, and how many of those are left with no
+ * text once it is omitted. Drives the line "Projektet har N afsnit med
+ * de valgte farver. M af dem bliver tomme." in the Export options
+ * dialog. Exported for tests.
+ */
+export function summarizeOmittedSections(
+  data: FilePayload,
+  kinds: ReadonlySet<MarkKind>,
+): OmitSummary {
+  let sections = 0;
+  let emptied = 0;
+  if (kinds.size === 0) return { sections, emptied };
+  const all = [
+    ...Object.values(data.sectionsByWorkSpec),
+    ...Object.values(data.sectionsByBdb),
+  ];
+  for (const list of all) {
+    for (const s of list) {
+      const body = s.body ?? "";
+      const kept = omitMarkedText(body, kinds);
+      if (kept === body) continue;
+      sections++;
+      if (!isEmptyBody(body) && isEmptyBody(kept)) emptied++;
+    }
+  }
+  return { sections, emptied };
 }

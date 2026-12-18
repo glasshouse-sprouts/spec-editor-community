@@ -20,12 +20,7 @@ import { useReferenceContentApi } from "../src/renderer/src/ReferenceContentCont
 describe("visibleSubTabs - Molio capability gating", () => {
   it("includes the Molio tabs by default (Glasshouse)", () => {
     const ids = visibleSubTabs("workSpec", false).map((t) => t.id);
-    expect(ids).toEqual([
-      "basis",
-      "instruction",
-      "referenceliste",
-      "paradigm",
-    ]);
+    expect(ids).toEqual(["basis", "instruction", "referenceliste", "paradigm"]);
   });
 
   it("drops every Molio tab when Molio is absent (Community)", () => {

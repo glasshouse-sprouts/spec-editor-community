@@ -151,7 +151,6 @@ describe("every path channel refuses a bad path before touching the disk", () =>
       "addCpHeader",
       "deleteCpHeader",
       "saveFile",
-      "fillEmptyWorkSpec",
     ].map(
       (name) =>
         [C[name]!, (bad: string) => ({ path: bad, sourcePath: GOOD })] as [
@@ -159,12 +158,12 @@ describe("every path channel refuses a bad path before touching the disk", () =>
           (bad: string) => unknown,
         ],
     ),
-    [C["fillEmptyWorkSpec"]!, (bad) => ({ path: GOOD, sourcePath: bad })],
     [C["openFile"]!, (bad) => bad],
     [C["saveFileAs"]!, (bad) => ({ sourcePath: bad, edits: [] })],
     ["import:precheck", (bad) => ({ sourcePath: bad, targetPath: GOOD })],
     ["import:precheck", (bad) => ({ sourcePath: GOOD, targetPath: bad })],
     ["import:read-source", (bad) => ({ sourcePath: bad })],
+    [C["readFillSections"]!, (bad) => ({ sourcePath: bad })],
     ["import:apply", (bad) => ({ sourcePath: bad, path: GOOD })],
     ["import:apply", (bad) => ({ sourcePath: GOOD, path: bad })],
     ["cover:find-sibling", (bad) => ({ moliospecPath: bad })],

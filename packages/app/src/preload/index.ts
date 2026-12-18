@@ -52,8 +52,10 @@ import {
   type FilePayload,
   type GetDeleteImpactRequest,
   type GetDeleteImpactResult,
-  type FillEmptyWorkSpecRequest,
-  type FillEmptyWorkSpecResult,
+  type ReadFillSectionsRequest,
+  type ReadFillSectionsResult,
+  type FetchMolioStandardRequest,
+  type FetchMolioStandardResult,
   type ImportApplyRequest,
   type ImportApplyResult,
   type ImportPrecheckRequest,
@@ -92,9 +94,13 @@ import {
   type SetMolioConfigRequest,
   type TestMolioConnectionRequest,
   type TestMolioConnectionResult,
+  type MolioAccountView,
+  type MolioLoginRequest,
+  type MolioLoginResult,
   type GlasshouseSignInRequest,
   type GlasshouseSignInResult,
   type GlasshouseSessionStatus,
+  type GlasshouseBrowserSignInResult,
   type SaveFileAsRequest,
   type SaveFileAsResult,
   type SaveFileRequest,
@@ -249,11 +255,11 @@ const bridge: MolioBridge = {
     ipcRenderer.invoke("import:precheck", req) as Promise<ImportPrecheckResult>,
   importApply: (req: ImportApplyRequest) =>
     ipcRenderer.invoke("import:apply", req) as Promise<ImportApplyResult>,
-  fillEmptyWorkSpec: (req: FillEmptyWorkSpecRequest) =>
+  readFillSections: (req: ReadFillSectionsRequest) =>
     ipcRenderer.invoke(
-      Channels.fillEmptyWorkSpec,
+      Channels.readFillSections,
       req,
-    ) as Promise<FillEmptyWorkSpecResult>,
+    ) as Promise<ReadFillSectionsResult>,
   // Literal string for the same Rollup DCE reason as the two import
   // handlers above.
   readImportSource: (req: ReadImportSourceRequest) =>
@@ -462,6 +468,18 @@ const bridge: MolioBridge = {
       Channels.testMolioConnection,
       req,
     ) as Promise<TestMolioConnectionResult>,
+  // Card 222 — the Molio login for the licence check. The token stays
+  // in main; only the outcome comes back.
+  molioLogin: (req: MolioLoginRequest) =>
+    ipcRenderer.invoke(Channels.molioLogin, req) as Promise<MolioLoginResult>,
+  molioLogout: () => ipcRenderer.invoke(Channels.molioLogout) as Promise<void>,
+  getMolioAccount: () =>
+    ipcRenderer.invoke(Channels.getMolioAccount) as Promise<MolioAccountView>,
+  // Card 250 — "Husk mig" off.
+  molioStopRemembering: () =>
+    ipcRenderer.invoke(
+      Channels.molioStopRemembering,
+    ) as Promise<MolioAccountView>,
   // RELEASE-A5 — Glasshouse sign-in / sign-out / session status.
   glasshouseSignIn: (req: GlasshouseSignInRequest) =>
     ipcRenderer.invoke(
@@ -474,6 +492,13 @@ const bridge: MolioBridge = {
     ipcRenderer.invoke(
       Channels.glasshouseSessionStatus,
     ) as Promise<GlasshouseSessionStatus>,
+  // Card 250 — Glasshouse sign-in in the browser (OAuth).
+  glasshouseBrowserSignIn: () =>
+    ipcRenderer.invoke(
+      Channels.glasshouseBrowserSignIn,
+    ) as Promise<GlasshouseBrowserSignInResult>,
+  glasshouseBrowserSignInCancel: () =>
+    ipcRenderer.invoke(Channels.glasshouseBrowserSignInCancel) as Promise<void>,
   getMolioReference: (req: GetMolioReferenceRequest) =>
     ipcRenderer.invoke(
       Channels.getMolioReference,
@@ -498,6 +523,11 @@ const bridge: MolioBridge = {
       Channels.downloadMolioFile,
       req,
     ) as Promise<DownloadMolioFileResult>,
+  fetchMolioStandard: (req: FetchMolioStandardRequest) =>
+    ipcRenderer.invoke(
+      Channels.fetchMolioStandard,
+      req,
+    ) as Promise<FetchMolioStandardResult>,
   createEmptyProject: () =>
     ipcRenderer.invoke(
       Channels.createEmptyProject,

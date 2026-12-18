@@ -244,7 +244,6 @@ export function BatchExportModal(props: BatchExportModalProps): JSX.Element {
             <span>{t("modal.batchExport.options.tableOfContents")}</span>
           </label>
         </div>
-
         {/* 2026-05-12. PDF grouping selector. Default 'perSpec' =
             today's behaviour. The other three bundle multiple specs
             into a single composite PDF — see exportGrouping.ts.
@@ -507,12 +506,18 @@ function ContractGroupBlock({
   cpsByBdb: Map<number, ExportTreeCpNode[]>;
   filter: string;
 }): JSX.Element | null {
+  const t = useT();
+  // The tree keeps "[No contract]" as its own label, because it also
+  // goes into the export jobs; the dialog shows it in the app's
+  // language (card 229).
+  const label =
+    group.id === null ? t("modal.batchExport.noContract") : group.label;
   // Filter: keep a work area only if itself or any descendant matches.
   const visibleWas = group.workAreas.filter((wa) =>
     workAreaMatchesFilter(wa, cpsByBdb, filter),
   );
   // Group visible iff group label matches OR any visible WA matches.
-  const groupMatches = matchesText(group.label, filter);
+  const groupMatches = matchesText(label, filter);
   if (!groupMatches && visibleWas.length === 0) return null;
   // If the group itself matches the filter, show all its work areas
   // (inherit match); otherwise only the filtered subset.
@@ -522,7 +527,7 @@ function ContractGroupBlock({
   return (
     <div className="batch-export-modal__group">
       <TriStateRow
-        label={group.label}
+        label={label}
         state={state}
         onToggle={() =>
           onSelectionChange(toggleContractGroup(selection, group))

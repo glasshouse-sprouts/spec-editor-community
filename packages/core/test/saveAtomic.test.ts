@@ -118,25 +118,48 @@ describe("saveAs - happy path is unchanged", () => {
     await reopened.close();
   });
 
-  it("preserves the target's permission bits when overwriting", async () => {
-    const handle = await openMoliospec(SAMPLE);
-    const target = join(dir, "out.moliospec");
-    await handle.saveAs(target);
-    await chmod(target, 0o640);
+  // Windows has no Unix permission bits: Node reports every writable file
+  // as 0o666, whatever chmod was given, so there is nothing to keep
+  // (card 200).
+  it.skipIf(process.platform === "win32")(
+    "preserves the target's permission bits when overwriting",
+    async () => {
+      const handle = await openMoliospec(SAMPLE);
+      const target = join(dir, "out.moliospec");
+      await handle.saveAs(target);
+      await chmod(target, 0o640);
 
-    await handle.saveAs(target);
-    await handle.close();
+      await handle.saveAs(target);
+      await handle.close();
 
-    expect((await stat(target)).mode & 0o777).toBe(0o640);
-  });
+      expect((await stat(target)).mode & 0o777).toBe(0o640);
+    },
+  );
 });
 
 describe("saveAs - a failed save never damages the existing file", () => {
   /**
-   * Failure injection without mocks: we delete the temp SQLite image
-   * that backs the handle. The next save then fails while reading it,
-   * which is exactly the shape of a real mid-write I/O error.
+   * Failure injection without mocks: we point the handle at a SQLite
+   * image that is not there. The next save then fails while reading it,
+   * inside the write step, which is exactly the shape of a real mid-write
+   * I/O error.
+   *
+   * These tests used to delete the image instead. Windows does not allow
+   * deleting a file SQLite has open (EBUSY), so the tests broke before
+   * the save ran (card 200). Redirecting the path gives the same error
+   * (ENOENT while reading the source) on every OS, so the save safety is
+   * proven on Windows too. `close()` removes the handle's temp folder,
+   * not this path, so nothing is left behind.
    */
+  /** The error the broken source gives, so no other failure can pass. */
+  const SOURCE_GONE = { code: "ENOENT" };
+
+  function breakSource(handle: { sqlitePath: string }): void {
+    Object.defineProperty(handle, "sqlitePath", {
+      value: `${handle.sqlitePath}.gone`,
+    });
+  }
+
   async function brokenHandle() {
     const handle = await openMoliospec(SAMPLE);
     return handle;
@@ -151,8 +174,8 @@ describe("saveAs - a failed save never damages the existing file", () => {
     const before = await readFile(target);
 
     // Now break the source and save again.
-    await rm(handle.sqlitePath, { force: true });
-    await expect(handle.saveAs(target)).rejects.toBeTruthy();
+    breakSource(handle);
+    await expect(handle.saveAs(target)).rejects.toMatchObject(SOURCE_GONE);
 
     const after = await readFile(target);
     expect(sha256(after)).toBe(sha256(before));
@@ -167,8 +190,8 @@ describe("saveAs - a failed save never damages the existing file", () => {
     await handle.saveAs(target);
     const before = await readFile(target);
 
-    await rm(handle.sqlitePath, { force: true });
-    await expect(handle.saveAs(target)).rejects.toBeTruthy();
+    breakSource(handle);
+    await expect(handle.saveAs(target)).rejects.toMatchObject(SOURCE_GONE);
 
     expect(sha256(await readFile(target))).toBe(sha256(before));
     await handle.close();
@@ -179,8 +202,8 @@ describe("saveAs - a failed save never damages the existing file", () => {
     const target = join(dir, "out.moliospec");
     await handle.saveAs(target);
 
-    await rm(handle.sqlitePath, { force: true });
-    await expect(handle.saveAs(target)).rejects.toBeTruthy();
+    breakSource(handle);
+    await expect(handle.saveAs(target)).rejects.toMatchObject(SOURCE_GONE);
 
     expect(await readdir(dir)).toEqual(["out.moliospec"]);
     await handle.close();
@@ -188,10 +211,10 @@ describe("saveAs - a failed save never damages the existing file", () => {
 
   it("creates nothing when a first-time save fails", async () => {
     const handle = await brokenHandle();
-    await rm(handle.sqlitePath, { force: true });
+    breakSource(handle);
 
     const target = join(dir, "never-created.moliospec");
-    await expect(handle.saveAs(target)).rejects.toBeTruthy();
+    await expect(handle.saveAs(target)).rejects.toMatchObject(SOURCE_GONE);
 
     expect(await readdir(dir)).toEqual([]);
     await handle.close();
@@ -214,7 +237,8 @@ describe("saveAs - write-ahead log is flushed", () => {
 
     const reopened = await openMoliospec(target);
     const row = reopened.db.prepare("SELECT v FROM h1_probe").get() as
-      { v: string } | undefined;
+      | { v: string }
+      | undefined;
     await reopened.close();
 
     expect(row?.v).toBe("written-in-wal");

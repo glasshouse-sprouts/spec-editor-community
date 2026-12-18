@@ -39,7 +39,13 @@
  *     doesn't have to care that the map now also carries CP edits.
  */
 
-import type { CpRowEditableField, EditRequest } from "../../shared/ipc.js";
+import type {
+  CpRowEditableField,
+  EditRequest,
+  FillLinks,
+  FillSection,
+} from "../../shared/ipc.js";
+import { toFillEditRequest } from "./state/workSpecFill.js";
 
 export type SectionKind = "workSpec" | "bdb";
 
@@ -415,6 +421,20 @@ export type EditPatch =
       kind: "sectionDelete";
       specKind: "workSpec" | "bdb";
       sectionId: number;
+    }
+  /**
+   * Card 239 — a standard's sections staged into an empty work area
+   * (key `workSpecFill:<workSpecId>`). The sections carry temporary
+   * negative ids. Helpers in `state/workSpecFill.ts`.
+   */
+  | {
+      kind: "workSpecFill";
+      workSpecId: number;
+      /** What the sections came from, e.g. "S020.01", for the message. */
+      sourceLabel: string;
+      sections: FillSection[];
+      /** The source's Molio links; they replace the work area's at Save. */
+      links: FillLinks;
     };
 
 /** Back-compat alias — was the only value shape in Slice 6B. */
@@ -1995,6 +2015,9 @@ export function isBdbSupplementEdited(
 // ─────────────────────────────────────────────────────────────────────
 
 const TARGET_ORDER: Record<EditRequest["target"], number> = {
+  // Card 239 — the fill first: the other edits may point at its rows.
+  // Core runs it first anyway; this keeps logs in the same order.
+  fillWorkSpec: -1,
   workSpec: 0,
   bdb: 1,
   cpTitle: 2,
@@ -2269,6 +2292,8 @@ export function toEditRequestList(map: EditMap): EditRequest[] {
         specKind: patch.specKind,
         sectionId: patch.sectionId,
       });
+    } else if (patch.kind === "workSpecFill") {
+      out.push(toFillEditRequest(patch));
     }
   }
 

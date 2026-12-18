@@ -72,8 +72,9 @@ describe("duplicateWorkArea", () => {
       const srcAttCount = before.attachments.filter(
         (a) => a.work_spec_id === srcId,
       ).length;
-      const srcName = before.workSpecs.find((w) => w.id === srcId)!
-        .work_area_name;
+      const srcName = before.workSpecs.find(
+        (w) => w.id === srcId,
+      )!.work_area_name;
 
       const result = duplicateWorkArea(h, { workSpecId: srcId });
       expect(result.workSpecId).toBeGreaterThan(0);
@@ -201,9 +202,9 @@ describe("duplicateWorkArea", () => {
     if (!sample) return;
     const h = await openMoliospec(sample.path);
     try {
-      expect(() =>
-        duplicateWorkArea(h, { workSpecId: 999_999_999 }),
-      ).toThrow(/no such work area/);
+      expect(() => duplicateWorkArea(h, { workSpecId: 999_999_999 })).toThrow(
+        /no such work area/,
+      );
     } finally {
       await h.close();
     }

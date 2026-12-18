@@ -1,6 +1,9 @@
 /**
  * SettingsDialog — app-level settings.
  *
+ * Card 250: in tabs — Generelt and Standardindstillinger (the
+ * defaults files).
+ *
  * Houses the UI language picker (since slice #36) and the Version-
  * compare diff-mark formatting (since slice "Version compare"). Both
  * persist per-user via localStorage so the choices survive app
@@ -9,7 +12,7 @@
  * scales without becoming a wall of inputs.
  */
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { type Locale, useLocale, useT } from "../i18n/i18n.js";
 import { prefStore } from "../prefs.js";
@@ -37,6 +40,9 @@ const VISIBLE_DIFF_MARK_KINDS: ReadonlyArray<DiffMarkKind> = [
   "deleted",
 ];
 import { useEscToClose } from "./useEscToClose.js";
+
+/** Card 250 — the tabs of the dialog. */
+type SettingsTab = "general" | "defaults";
 
 interface SettingsDialogProps {
   /** Closes the dialog (parent state). */
@@ -71,6 +77,14 @@ export function SettingsDialog({
   const [format] = useVersionCompareFormat();
   useEscToClose(onClose);
 
+  // Card 250 — tabs.
+  const tabs: ReadonlyArray<{ id: SettingsTab; label: string }> = [
+    { id: "general", label: t("settings.tabs.general") },
+    { id: "defaults", label: t("settings.tabs.defaults") },
+  ];
+  const [tab, setTab] = useState<SettingsTab>("general");
+  const current = tabs.find((x) => x.id === tab) ?? tabs[0]!;
+
   return (
     <div
       className="modal-backdrop"
@@ -78,123 +92,173 @@ export function SettingsDialog({
       aria-modal="true"
       aria-labelledby="settings-dialog-title"
     >
-      <div className="modal modal--xl">
-        <h2 id="settings-dialog-title" className="modal__title">
-          {t("settings.title")}
-        </h2>
-        <div className="modal__body">
-          <fieldset className="settings-section">
-            <legend className="settings-section__legend">
-              {t("settings.language.section")}
-            </legend>
-            <label className="modal__field">
-              <span className="modal__field-label">
-                {t("settings.language.label")}
-              </span>
-              <select
-                className="modal__input"
-                value={locale}
-                onChange={(e) => setLocale(e.target.value as Locale)}
-                aria-label={t("settings.language.label")}
-              >
-                <option value="da">{t("settings.language.danish")}</option>
-                <option value="en">{t("settings.language.english")}</option>
-              </select>
-            </label>
-          </fieldset>
-
-          {/* Task 185 - company name for the PDF footer and built-in cover. */}
-          <fieldset className="settings-section">
-            <legend className="settings-section__legend">
-              {t("settings.companyName.section")}
-            </legend>
-            <p className="settings-section__hint">
-              {t("settings.companyName.hint")}
-            </p>
-            <label className="modal__field">
-              <span className="modal__field-label">
-                {t("settings.companyName.label")}
-              </span>
-              <input
-                type="text"
-                className="modal__input"
-                value={companyName}
-                onChange={(e) => {
-                  setCompanyName(e.target.value);
-                  writeCompanyName(prefStore(), e.target.value);
-                }}
-                aria-label={t("settings.companyName.label")}
-              />
-            </label>
-          </fieldset>
-
-          {/* Phase 8 round 2 — Reader mode (Læsetilstand). */}
-          <fieldset className="settings-section">
-            <legend className="settings-section__legend">
-              {t("settings.readerMode.section")}
-            </legend>
-            <p className="settings-section__hint">
-              {t("settings.readerMode.hint")}
-            </p>
-            <label
-              className="modal__field"
-              style={{ flexDirection: "row", alignItems: "center", gap: 8 }}
-            >
-              <input
-                type="checkbox"
-                checked={readerMode}
-                onChange={(e) => onRequestToggleReaderMode(e.target.checked)}
-                aria-label={t("settings.readerMode.label")}
-              />
-              <span>{t("settings.readerMode.label")}</span>
-            </label>
-          </fieldset>
-
-          <fieldset className="settings-section">
-            <legend className="settings-section__legend">
-              {t("settings.defaults.section")}
-            </legend>
-            <p className="settings-section__hint">
-              {t("settings.defaults.hint")}
-            </p>
-            <DefaultsFileRow which="contracts" />
-            <DefaultsFileRow which="mapping" />
-          </fieldset>
-
-          <fieldset className="settings-section">
-            <legend className="settings-section__legend">
-              {t("settings.versionCompare.section")}
-            </legend>
-            <p className="settings-section__hint">
-              {t("settings.versionCompare.hint")}
-            </p>
-            {VISIBLE_DIFF_MARK_KINDS.map((kind) => (
-              <DiffFormatRow
-                key={kind}
-                kind={kind}
-                format={format[kind]}
-                t={t}
-              />
-            ))}
-            <div style={{ marginTop: "0.75rem" }}>
-              <button
-                type="button"
-                className="modal__button"
-                onClick={() => resetVersionCompareFormat()}
-              >
-                {t("settings.versionCompare.reset")}
-              </button>
-            </div>
-          </fieldset>
-        </div>
-        <div className="modal__actions">
-          <button
-            type="button"
-            className="modal__button modal__button--primary"
-            onClick={onClose}
+      <div className="modal modal--xl settings-dialog">
+        <nav className="settings-dialog__nav">
+          <h2 id="settings-dialog-title" className="settings-dialog__title">
+            {t("settings.title")}
+          </h2>
+          <div
+            role="tablist"
+            aria-orientation="vertical"
+            aria-labelledby="settings-dialog-title"
           >
-            {t("settings.close")}
-          </button>
+            {tabs.map((x) => (
+              <button
+                key={x.id}
+                type="button"
+                role="tab"
+                id={`settings-tab-${x.id}`}
+                aria-selected={x.id === current.id}
+                aria-controls="settings-tab-panel"
+                className={
+                  x.id === current.id
+                    ? "settings-dialog__tab settings-dialog__tab--active"
+                    : "settings-dialog__tab"
+                }
+                onClick={() => setTab(x.id)}
+              >
+                {x.label}
+              </button>
+            ))}
+          </div>
+        </nav>
+        <div className="settings-dialog__main">
+          <div
+            className="modal__body settings-dialog__panel"
+            role="tabpanel"
+            id="settings-tab-panel"
+            aria-labelledby={`settings-tab-${current.id}`}
+          >
+            <h3 className="settings-dialog__panel-title">{current.label}</h3>
+            {current.id === "general" && (
+              <>
+                <fieldset className="settings-section">
+                  <legend className="settings-section__legend">
+                    {t("settings.language.section")}
+                  </legend>
+                  <label className="modal__field">
+                    <span className="modal__field-label">
+                      {t("settings.language.label")}
+                    </span>
+                    <select
+                      className="modal__input"
+                      value={locale}
+                      onChange={(e) => setLocale(e.target.value as Locale)}
+                      aria-label={t("settings.language.label")}
+                    >
+                      <option value="da">
+                        {t("settings.language.danish")}
+                      </option>
+                      <option value="en">
+                        {t("settings.language.english")}
+                      </option>
+                    </select>
+                  </label>
+                </fieldset>
+
+                {/* Task 185 - company name for the PDF footer and built-in cover. */}
+                <fieldset className="settings-section">
+                  <legend className="settings-section__legend">
+                    {t("settings.companyName.section")}
+                  </legend>
+                  <p className="settings-section__hint">
+                    {t("settings.companyName.hint")}
+                  </p>
+                  <label className="modal__field">
+                    <span className="modal__field-label">
+                      {t("settings.companyName.label")}
+                    </span>
+                    <input
+                      type="text"
+                      className="modal__input"
+                      value={companyName}
+                      onChange={(e) => {
+                        setCompanyName(e.target.value);
+                        writeCompanyName(prefStore(), e.target.value);
+                      }}
+                      aria-label={t("settings.companyName.label")}
+                    />
+                  </label>
+                </fieldset>
+
+                {/* Phase 8 round 2 — Reader mode (Læsetilstand). */}
+                <fieldset className="settings-section">
+                  <legend className="settings-section__legend">
+                    {t("settings.readerMode.section")}
+                  </legend>
+                  <p className="settings-section__hint">
+                    {t("settings.readerMode.hint")}
+                  </p>
+                  <label
+                    className="modal__field"
+                    style={{
+                      flexDirection: "row",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={readerMode}
+                      onChange={(e) =>
+                        onRequestToggleReaderMode(e.target.checked)
+                      }
+                      aria-label={t("settings.readerMode.label")}
+                    />
+                    <span>{t("settings.readerMode.label")}</span>
+                  </label>
+                </fieldset>
+
+                <fieldset className="settings-section">
+                  <legend className="settings-section__legend">
+                    {t("settings.versionCompare.section")}
+                  </legend>
+                  <p className="settings-section__hint">
+                    {t("settings.versionCompare.hint")}
+                  </p>
+                  {VISIBLE_DIFF_MARK_KINDS.map((kind) => (
+                    <DiffFormatRow
+                      key={kind}
+                      kind={kind}
+                      format={format[kind]}
+                      t={t}
+                    />
+                  ))}
+                  <div style={{ marginTop: "0.75rem" }}>
+                    <button
+                      type="button"
+                      className="modal__button"
+                      onClick={() => resetVersionCompareFormat()}
+                    >
+                      {t("settings.versionCompare.reset")}
+                    </button>
+                  </div>
+                </fieldset>
+              </>
+            )}
+
+            {current.id === "defaults" && (
+              <fieldset className="settings-section">
+                <legend className="settings-section__legend">
+                  {t("settings.defaults.section")}
+                </legend>
+                <p className="settings-section__hint">
+                  {t("settings.defaults.hint")}
+                </p>
+                <DefaultsFileRow which="contracts" />
+                <DefaultsFileRow which="mapping" />
+              </fieldset>
+            )}
+          </div>
+          <div className="modal__actions">
+            <button
+              type="button"
+              className="modal__button modal__button--primary"
+              onClick={onClose}
+            >
+              {t("settings.close")}
+            </button>
+          </div>
         </div>
       </div>
     </div>

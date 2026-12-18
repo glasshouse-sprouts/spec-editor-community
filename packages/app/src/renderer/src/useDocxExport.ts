@@ -38,6 +38,7 @@ import type {
   FilePayload,
   WorkSpecInfo,
 } from "../../shared/ipc.js";
+import type { ExportMarkOptions } from "./highlights/omitMarkedText.js";
 import { sanitiseFilePart } from "./exportGrouping.js";
 import {
   buildSpecDocx,
@@ -107,6 +108,17 @@ export function docxSummaryToStatus(
   };
 }
 
+/**
+ * Options for one Word export. `compact` and `includeToc` mirror the
+ * export dialog's checkboxes; `hideMarkKinds` / `omitMarkKinds` are the
+ * Export options dialog's colour choices (card 241: they apply to Word
+ * as they do to PDF).
+ */
+export interface DocxExportOptions extends ExportMarkOptions {
+  compact?: boolean;
+  includeToc?: boolean;
+}
+
 export interface DocxExportController {
   /**
    * Build a `.docx` for each spec (BDB or work area) and prompt the
@@ -118,7 +130,7 @@ export interface DocxExportController {
    */
   exportSpecs(
     refs: readonly DocxSpecRef[],
-    opts?: { compact?: boolean; includeToc?: boolean },
+    opts?: DocxExportOptions,
   ): Promise<DocxExportSummary>;
   /**
    * Backward-compat wrapper that takes plain BDB ids. Equivalent to
@@ -126,7 +138,7 @@ export interface DocxExportController {
    */
   exportBdbs(
     bdbIds: readonly number[],
-    opts?: { compact?: boolean; includeToc?: boolean },
+    opts?: DocxExportOptions,
   ): Promise<DocxExportSummary>;
 }
 
@@ -163,7 +175,7 @@ export function useDocxExport(data: FilePayload | null): DocxExportController {
   const exportSpecs = useCallback(
     async (
       refs: readonly DocxSpecRef[],
-      opts: { compact?: boolean; includeToc?: boolean } = {},
+      opts: DocxExportOptions = {},
     ): Promise<DocxExportSummary> => {
       const compact = opts.compact === true;
       // Default true — the TOC is on unless the caller turns it off.
@@ -200,7 +212,14 @@ export function useDocxExport(data: FilePayload | null): DocxExportController {
       for (const ref of refs) {
         const label = labelForRef(data, ref);
         try {
-          const bytes = buildSpecDocx({ data, spec: ref, compact, includeToc });
+          const bytes = buildSpecDocx({
+            data,
+            spec: ref,
+            compact,
+            includeToc,
+            hideMarkKinds: opts.hideMarkKinds,
+            omitMarkKinds: opts.omitMarkKinds,
+          });
           built.push({ ref, label, bytes });
         } catch (err) {
           const message =
@@ -285,7 +304,7 @@ export function useDocxExport(data: FilePayload | null): DocxExportController {
   const exportBdbs = useCallback(
     (
       bdbIds: readonly number[],
-      opts?: { compact?: boolean; includeToc?: boolean },
+      opts?: DocxExportOptions,
     ): Promise<DocxExportSummary> => {
       const refs: DocxSpecRef[] = bdbIds.map((id) => ({ kind: "bdb", id }));
       return exportSpecs(refs, opts);

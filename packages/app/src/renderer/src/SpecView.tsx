@@ -24,6 +24,10 @@ import { useState } from "react";
 import type { SectionData } from "../../shared/ipc.js";
 import { filterTreeForCompact } from "./compactFilter.js";
 import type { SectionKind } from "./edits.js";
+import {
+  EmptyWorkSpecPanel,
+  type EmptyWorkSpecTarget,
+} from "./emptyWorkSpec/EmptyWorkSpecPanel.js";
 import { useT } from "./i18n/i18n.js";
 import type { PfbbChildContext } from "./pfbbChildContext.js";
 import {
@@ -73,13 +77,12 @@ interface Props {
    */
   childContext?: PfbbChildContext;
   /**
-   * SPLIT-Merge (#248) — when the spec is an EMPTY work area, we
-   * show an inline "Indlæs fra standardbeskrivelse" action below
-   * the "ingen afsnit" hint. Provide the callback to enable it;
-   * omit (or set null) to hide the link. The link is only rendered
-   * when the section tree is also empty.
+   * Card 239 — set for an EMPTY arbejdsbeskrivelse that may be filled:
+   * the empty view (Molio standards in bskriver, own file in both
+   * editions) replaces the "ingen afsnit" hint. Omit or null to show
+   * only the hint.
    */
-  onFillFromStandard?: (() => void) | null;
+  emptyWorkSpec?: EmptyWorkSpecTarget | null;
 }
 
 export function SpecView({
@@ -94,7 +97,7 @@ export function SpecView({
   editedBodyFor,
   onEditBody,
   childContext,
-  onFillFromStandard,
+  emptyWorkSpec,
 }: Props): JSX.Element {
   const t = useT();
   // Build the tree, then strip empty sections when compact view is on.
@@ -139,20 +142,14 @@ export function SpecView({
         )}
       </header>
 
-      {tree.length === 0 && (
-        <div className="spec-view__empty">
-          <p className="hint">{t("specView.empty")}</p>
-          {onFillFromStandard && !readerMode && (
-            <button
-              type="button"
-              className="spec-view__empty-link"
-              onClick={onFillFromStandard}
-            >
-              {t("specView.empty.fillLink")}
-            </button>
-          )}
-        </div>
-      )}
+      {tree.length === 0 &&
+        (emptyWorkSpec && !readerMode ? (
+          <EmptyWorkSpecPanel target={emptyWorkSpec} />
+        ) : (
+          <div className="spec-view__empty">
+            <p className="hint">{t("specView.empty")}</p>
+          </div>
+        ))}
 
       <div className="spec-view__sections">
         {tree.map((n) => (
@@ -283,13 +280,13 @@ function SectionBlock({
           // the DOMPurify fence (sanitizeBody.ts). Safe to inject.
           dangerouslySetInnerHTML={{ __html: displayBody }}
         />
-      ) : compactView ? // Compact view: suppress the "(empty)" placeholder entirely so
+      ) : // Compact view: suppress the "(empty)" placeholder entirely so
       // parents-of-non-empty-children read as just a header with their
       // subtree underneath. The section can't be edited in this mode —
       // the user has to toggle compact off first. (We still render the
       // <section> wrapper + header above, so numbering + scrollspy
       // remain intact.)
-      null : (
+      compactView ? null : (
         <div
           className={`section__empty${isEditable ? " section__empty--editable" : ""}`}
           onClick={

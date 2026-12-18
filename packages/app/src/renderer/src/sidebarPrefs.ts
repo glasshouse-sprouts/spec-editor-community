@@ -5,9 +5,19 @@
  * spinning up React or jsdom for the whole App. The storage layer is
  * injectable (see the functions below) — tests can pass a Map-backed
  * stand-in; the default uses `window.localStorage`.
+ *
+ * Default changed from expanded to collapsed (owner decision
+ * 2026-11-08, card 218). The app used to write the flag on every
+ * launch, so a stored "false" cannot tell a choice from the old
+ * default. The owner chose to move every user to the new default once:
+ * the first read after the update sets "true" and records
+ * SIDEBAR_DEFAULT_V2_KEY; from then on the stored flag is honoured.
  */
 
 export const SIDEBAR_COLLAPSED_KEY = "molio2.sidebar.collapsed";
+
+/** Set once the one-time move to the collapsed default has run. */
+export const SIDEBAR_DEFAULT_V2_KEY = "molio2.sidebar.defaultV2";
 
 /** Minimal subset of the Storage interface we need. */
 export interface KeyValueStore {
@@ -17,16 +27,21 @@ export interface KeyValueStore {
 
 /**
  * Read the saved collapsed flag. Missing/invalid values default to
- * `false` (sidebar starts expanded on first launch).
+ * `true` (collapsed). The first read after the update moves the user to
+ * collapsed once (see the file comment).
  */
 export function readSidebarCollapsed(store: KeyValueStore): boolean {
   try {
-    const raw = store.getItem(SIDEBAR_COLLAPSED_KEY);
-    return raw === "true";
+    if (store.getItem(SIDEBAR_DEFAULT_V2_KEY) !== "true") {
+      store.setItem(SIDEBAR_COLLAPSED_KEY, "true");
+      store.setItem(SIDEBAR_DEFAULT_V2_KEY, "true");
+      return true;
+    }
+    return store.getItem(SIDEBAR_COLLAPSED_KEY) !== "false";
   } catch {
     // localStorage can throw in some sandboxed contexts — fall back to
-    // the "expanded" default rather than crashing the whole app.
-    return false;
+    // the collapsed default rather than crashing the whole app.
+    return true;
   }
 }
 

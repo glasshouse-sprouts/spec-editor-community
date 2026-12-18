@@ -42,35 +42,14 @@
 const { spawn } = require("node:child_process");
 const path = require("node:path");
 
-const REPO_ROOT = path.resolve(__dirname, "..");
+const { npmCommand } = require("./npm-command.cjs");
 
-/**
- * How to start npm without a shell (card 171).
- *
- * On Windows npm is `npm.cmd`, and spawning "npm" without a shell
- * fails with ENOENT. Spawning "npm.cmd" does not help: since the fix
- * for CVE-2024-27980 (Node 18.20.2, 20.12.2, all of 22) Node refuses
- * to spawn a .cmd or .bat file without `shell: true` (EINVAL), and the
- * Node versions in `engines` all have that fix. A shell is what we
- * want to avoid.
- *
- * So we run npm's own JavaScript entry point with the Node that runs
- * this script. `npm test` puts its path in `npm_execpath`. Run outside
- * npm (`node scripts/test-with-rebuild.cjs`), we fall back to "npm",
- * which works on macOS and Linux.
- */
-function npmCommand(args) {
-  const npmCli = process.env.npm_execpath;
-  if (npmCli && /\.c?js$/.test(npmCli)) {
-    return [process.execPath, [npmCli, ...args]];
-  }
-  return ["npm", args];
-}
+const REPO_ROOT = path.resolve(__dirname, "..");
 
 /** Run npm, inherit stdio so the user sees real-time output. */
 function npm(args) {
-  const [cmd, cmdArgs] = npmCommand(args);
-  return run(cmd, cmdArgs);
+  const { command, args: cmdArgs } = npmCommand(args);
+  return run(command, cmdArgs);
 }
 
 /** Spawn a command, inherit stdio so the user sees real-time output. */

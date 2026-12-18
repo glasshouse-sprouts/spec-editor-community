@@ -50,6 +50,7 @@ import { bucketVisibility } from "./homelessBuckets.js";
 import { useT } from "./i18n/i18n.js";
 import { findBdbById } from "./loaded.js";
 import { prefStore } from "./prefs.js";
+import { useWithoutEditActions } from "./readerMode/ReaderModeContext.js";
 import { compareCodeThenName } from "./sortHelpers.js";
 import type { TabTarget } from "./tabs.js";
 
@@ -630,7 +631,38 @@ export function filterSidebarTree(params: {
   };
 }
 
-export function Sidebar({
+/**
+ * The actions Reader mode removes from the left rail (card 214). Each
+ * menu item shows only when its handler is passed, so removing the
+ * handler hides the item, as in the online reader. Open, select, show
+ * and "Restore" (which only undoes an unsaved change) stay.
+ */
+const SIDEBAR_EDIT_ACTIONS = [
+  "onDuplicateBdb",
+  "onCreatePfbbChild",
+  "onNewControlPlan",
+  "onDeleteControlPlan",
+  "onMoveControlPlan",
+  "onMoveWorkSpecToContract",
+  "onDeleteWorkSpec",
+  "onDeleteBdb",
+  "onRequestEditWorkSpec",
+  "onRequestEditBdb",
+  "onManageAttachments",
+  "onFillFromStandard",
+  "onRequestRenameAttachment",
+  "onRequestDeleteAttachment",
+  "onRequestMoveAttachment",
+  "onRequestEditCp",
+] as const;
+
+export function Sidebar(props: Props): JSX.Element {
+  return (
+    <SidebarTree {...useWithoutEditActions(props, SIDEBAR_EDIT_ACTIONS)} />
+  );
+}
+
+function SidebarTree({
   data,
   selection,
   onSelect,
@@ -1870,9 +1902,7 @@ function ContractGroupNode({
         >
           {group.label}
           {empty && (
-            <span className="tree-empty-badge">
-              {t("sidebar.empty.badge")}
-            </span>
+            <span className="tree-empty-badge">{t("sidebar.empty.badge")}</span>
           )}
         </span>
       </div>

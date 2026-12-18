@@ -14,7 +14,7 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { compareCpRows, type CpRowSortable } from "../src/main/cpRowSort.js";
+import { compareCpRows, type CpRowSortable } from "../src/shared/cpRowSort.js";
 
 /** Convenience — build the minimal row shape the comparator needs. */
 function r(id: number, sectionNo: string): CpRowSortable {

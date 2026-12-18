@@ -524,6 +524,18 @@ export type EditRequest =
       target: "sectionDelete";
       specKind: "workSpec" | "bdb";
       sectionId: number;
+    }
+  /**
+   * Card 239 — insert a standard's sections into an empty work area.
+   * The sections carry temporary negative ids; body, rename, delete and
+   * create edits in the same save may point at them. Core refuses a
+   * target that is not empty (`FILL_TARGET_NOT_EMPTY`).
+   */
+  | {
+      target: "fillWorkSpec";
+      workSpecId: number;
+      sections: FillSection[];
+      links: FillLinks;
     };
 
 /**
@@ -1238,29 +1250,53 @@ export type ImportApplyResult =
   | CpOpMissing;
 
 /**
- * SPLIT-Merge (#248) — fill an empty target work area's sections
- * from a chosen source work area. Surgical alternative to import:apply.
- *
- * Source can come from any moliospec on disk — including a freshly
- * downloaded Molio standard template. The target work area must be
- * empty (0 sections); the call refuses otherwise via `FILL_TARGET_NOT_EMPTY`.
+ * Card 239 — one section of a standard, on its way into an empty work
+ * area. Mirrors core's `WorkSpecSectionCopy`. From `readFillSections`
+ * the ids are the source file's; once staged in the editor they are
+ * temporary NEGATIVE ids (see renderer `state/workSpecFill.ts`).
  */
-export interface FillEmptyWorkSpecRequest extends CpOpBaseRequest {
-  /** The file to copy sections FROM (read-only). */
+export interface FillSection {
+  id: number;
+  parentId: number | null;
+  sectionNo: number;
+  heading: string;
+  body: string;
+  molioSectionGuid: string | null;
+}
+
+/**
+ * Card 239 — the source work area's Molio links. A fill writes them
+ * over the target's, so the filled arbejdsbeskrivelse links to the
+ * standard's basis, paradigm and reference list. Mirrors core's
+ * `WorkSpecMolioLinks`; the first six match `ReferenceLinks`.
+ */
+export interface FillLinks extends ReferenceLinks {
+  molioSpecRevisionNo: string | null;
+  molioSpecRevisionDate: string | null;
+}
+
+/**
+ * Card 239 — read the sections of one work area in a source file (a
+ * Molio standard or the user's own .moliospec). Read-only. Without
+ * `sourceWorkSpecId` the file must hold exactly one work area;
+ * otherwise the answer is `pick` and the renderer asks the user.
+ */
+export interface ReadFillSectionsRequest {
   sourcePath: string;
-  /** Source work area's id within `sourcePath`. */
-  sourceWorkSpecId: number;
-  /** Target work area's id within `path` (the open file). */
-  targetWorkSpecId: number;
+  sourceWorkSpecId?: number;
 }
-export interface FillEmptyWorkSpecSummary {
-  sectionsCopied: number;
-}
-export type FillEmptyWorkSpecResult =
-  | { kind: "ok"; mtimeMs: number; summary: FillEmptyWorkSpecSummary }
-  | { kind: "source-missing" }
-  | CpOpConflict
-  | CpOpMissing;
+export type ReadFillSectionsResult =
+  | {
+      kind: "ok";
+      sections: FillSection[];
+      links: FillLinks;
+      /** The source work area, for the message after the fill. */
+      source: { code: string | null; name: string };
+    }
+  | { kind: "pick"; workAreas: ImportSourceWorkArea[] }
+  /** The file has no work areas, or the chosen one has no sections. */
+  | { kind: "empty" }
+  | { kind: "missing" };
 
 /**
  * Save-as-PDF request (Phase 7.1). The renderer builds the PDF bytes
@@ -1452,6 +1488,11 @@ export interface McpBuildPdfsRequest {
   /** Absolute path to a specific `.speccustom` to use as the cover,
    *  overriding the auto-detected sibling. Null/undefined = auto-detect. */
   coverPath?: string | null;
+  /** Card 241: colour marks (`bg-…` / `tc-…`) whose text is left out,
+   *  and whose colour only is removed. Omitted = none; the export options
+   *  dialog's choice is never used for an MCP export. */
+  omitColors?: string[];
+  hideColors?: string[];
 }
 
 /** Renderer → main: the result of one `McpBuildPdfsRequest`. */
@@ -1499,6 +1540,9 @@ export interface McpBuildDocxRequest {
   /** Include a table of contents (BDB / work area only — picks the
    *  with-/no-TOC Word template). Optional — omitted means "on". */
   includeToc?: boolean;
+  /** Card 241: as on `McpBuildPdfsRequest`. */
+  omitColors?: string[];
+  hideColors?: string[];
 }
 
 /** One per-spec ref returned by the renderer. Matches `DocxSpecRef`
@@ -1600,13 +1644,6 @@ export interface MolioConfigView {
    * GLASSHOUSE_API_BASE_URL dev override affects both consistently.
    */
   glasshouseSignUpUrl: string;
-  /**
-   * Task 164 — TEMPORARY. The IP address the user typed in Settings
-   * for the license fallback, or `null`. Stored in its own file, not
-   * with the keys; see main/molioLicenseIpFallback.ts. Optional so
-   * nothing that builds a view without it breaks.
-   */
-  licenseIp?: string | null;
 }
 
 /**
@@ -1620,7 +1657,7 @@ export interface GlasshouseSessionView {
   email: string;
   /** Epoch ms — when sign-in completed. */
   signedInAt: number;
-  /** Epoch ms — when the 3-day timeout will fire. */
+  /** Epoch ms — when the session expires unless used (card 249). */
   expiresAt: number;
 }
 
@@ -1631,15 +1668,11 @@ export interface SetMolioConfigRequest {
   prdKey?: string | null;
   /** Pass `null` (literal) to clear, undefined to leave alone. */
   email?: string | null;
-  /**
-   * Task 164 — TEMPORARY. The IP address the user typed in Settings for
-   * the license fallback. `null` or "" clears it, undefined leaves it
-   * alone. Main rejects anything that is not an IP address.
-   */
-  licenseIp?: string | null;
 }
 
-/** Test-connection request. Email is required to validate the license. */
+/** Test-connection request. Since card 222 the licence is checked for
+ *  the person logged in to Molio in this app ("Tjek nu" asks Molio
+ *  again); `email` is only checked for shape. */
 export interface TestMolioConnectionRequest {
   email: string;
 }
@@ -1694,6 +1727,33 @@ export interface GlasshouseSessionStatus {
   signedIn: boolean;
   session: GlasshouseSessionView | null;
 }
+
+/**
+ * Card 250 — how a Glasshouse sign-in in the browser (OAuth) ended.
+ * Tokens and keys stay in main, as with the password sign-in.
+ *
+ *   - `ok`              — signed in; new config view attached.
+ *   - `cancelled`       — the user cancelled, or started again.
+ *   - `timeout`         — the browser never came back (15 minutes).
+ *   - `denied`          — Glasshouse sent an error back.
+ *   - `auth-failed`     — Glasshouse refused the account, e.g.
+ *                         `errorCode` "unconfirmed".
+ *   - `invalid-grant`   — the code was no good (used or expired).
+ *   - `not-configured`  — no browser sign-in for this server.
+ *   - `transport-error` / `parse-error` / `storage-error` — as for
+ *                         the password sign-in.
+ */
+export type GlasshouseBrowserSignInResult =
+  | { kind: "ok"; config: MolioConfigView }
+  | { kind: "cancelled" }
+  | { kind: "timeout" }
+  | { kind: "denied"; message: string }
+  | { kind: "auth-failed"; message: string; errorCode?: string }
+  | { kind: "invalid-grant"; message: string }
+  | { kind: "not-configured"; message: string }
+  | { kind: "transport-error"; message: string }
+  | { kind: "parse-error"; message: string }
+  | { kind: "storage-error"; message: string };
 
 /** Test-connection result. */
 export type TestMolioConnectionResult =
@@ -1925,72 +1985,91 @@ export type GetMolioReferencelistResult =
 /* ------------------------------------------------------------------ */
 
 /**
- * Task 164 — TEMPORARY. What happened on the IP fallback of the last
- * license check, when there was one. Absent means the email lookup
- * answered on its own (or the entry predates Task 164).
- *
- * Molio's lookup by email is not reliable, so when it does not say
- * yes the app asks Molio's "email OR IP" endpoint as well. Agreed with
- * Molio as a stop-gap until their new license check lands (expected
- * within 1-2 months of 2026-09-23); remove this type and every
- * `ipFallback` field with it. See main/molioLicenseIpFallback.ts.
- *
- *  - `granted`   — email said no (or Molio's server failed), and the
- *                  IP gave access. It was the IP that did it: the
- *                  email had just been asked on its own.
- *  - `denied`    — Molio answered no for the IP too.
- *  - `failed`    — the IP question to Molio did not get an answer.
- *  - `not-tried` — there was no IP to ask with: the lookup service
- *                  did not answer, or it only found an IPv6 address
- *                  (Molio's documentation does not say whether IPv6
- *                  can match, so we do not send one we looked up).
- *
- * `source` says whether the IP was typed in by the user in Settings
- * (`manual`, always wins) or found automatically (`lookup`).
- */
-export type LicenseIpFallback =
-  | { outcome: "granted"; ip: string; source: "manual" | "lookup" }
-  | { outcome: "denied"; ip: string; source: "manual" | "lookup" }
-  | { outcome: "failed"; ip: string; source: "manual" | "lookup" }
-  | { outcome: "not-tried"; reason: "ipv6-only" | "lookup-failed" };
-
-/**
  * Discriminated state the top-toolbar pill renders. Computed in
- * main from the current config + the persistent license cache:
+ * main from the Molio login and the persistent licence cache
+ * (card 222: Molio's product access, `main/molioLicenseGate.ts`):
  *
- *  - `unknown` — config is set but we haven't validated yet (cache
- *    miss/stale + nothing in the current session pinged the API).
- *    Pill shows "License not verified" / clickable to open Settings.
- *  - `ok` — last validation said true and is fresh (≤24h).
+ *  - `ok` — Molio said yes in the last 24 hours. With `graceUntil`:
+ *    the 24-hour Molio login has run out, and the last yes carries the
+ *    user until then (7 days). With `offline`: Molio could not be
+ *    reached, and the last yes carries the user. With `oldCheck`
+ *    (card 222 addendum, temporary): the old licence lookup let the
+ *    user in; they must log in to Molio before Molio closes it.
  *  - `provisional` — Task 141: we could NOT ask Molio (its server
  *    returned 5xx), so the user is let in on a 60-minute lease that
  *    renews for as long as Molio keeps failing. `since` is when the
- *    current run of provisional access started, so the UI can say how
- *    long it has been going. This is its own state and must stay
- *    separate from `ok`: "Molio approved you" and "we could not ask
- *    Molio" are different sentences, and saying the first when the
- *    second is true is the bug Task 123 and 128 were about.
- *  - `no-license` — last validation said false.
- *
- * Task 164 (TEMPORARY) — `ok`, `provisional` and `no-license` may
- * carry `ipFallback`, which says whether the IP fallback was used and
- * how it went. `ok` with `ipFallback.outcome === "granted"` is "Molio
- * approved your IP address, not your email", and the UI must say so.
- *  - `no-key` — no subscription key configured for the active env.
- *  - `no-email` — key is set but no email; license can't be validated.
- *
- * `auth-failed` (subscription key rejected) is NOT cached on the
- * main side because validateLicenseByEmail throws before returning
- * a boolean. The renderer surfaces it as a session-only flag —
- * a "Connection failed" pill state distinct from "no license".
+ *    current run of provisional access started. Its own state, kept
+ *    apart from `ok`: "Molio approved you" and "we could not ask
+ *    Molio" are different sentences (Task 123 and 128).
+ *  - `no-license` — Molio said no: none of the person's licences is
+ *    for bskriver.
+ *  - `login-required` — nobody has logged in to Molio in this app.
+ *  - `login-expired` — the Molio login ran out and so did the grace.
+ *  - `no-key` — no Glasshouse session (no subscription key for content).
+ *  - `no-email` — key is set but no email.
+ *  - `unknown` — logged in, but nothing has been asked yet, or the
+ *    last question got no answer.
  */
 export type LicenseStatus =
-  | { kind: "ok"; ipFallback?: LicenseIpFallback }
-  | { kind: "provisional"; since: number; ipFallback?: LicenseIpFallback }
-  | { kind: "no-license"; ipFallback?: LicenseIpFallback }
+  | { kind: "ok"; graceUntil?: number; offline?: boolean; oldCheck?: boolean }
+  | { kind: "provisional"; since: number }
+  | { kind: "no-license" }
+  | { kind: "login-required" }
+  | { kind: "login-expired" }
   | { kind: "no-key" }
   | { kind: "no-email" }
   | { kind: "unknown" };
+
+/**
+ * Card 222 — log in to Molio with the person's own Molio account.
+ * The password crosses IPC once, to main, which sends it to Molio's
+ * `POST /token` and nowhere else. The token Molio returns stays in
+ * main (encrypted with safeStorage) and never comes back here.
+ */
+export interface MolioLoginRequest {
+  email: string;
+  password: string;
+  /**
+   * Card 250 — "Husk mig på denne computer": keep the password,
+   * encrypted in main, so the app can renew the 24-hour Molio login
+   * by itself. Absent means no.
+   */
+  remember?: boolean;
+}
+
+export type MolioLoginResult =
+  /** Logged in; `status` is the licence answer that followed. */
+  | { kind: "ok"; status: LicenseStatus }
+  /** Wrong email or password. Molio does not say which. */
+  | { kind: "invalid-credentials" }
+  /** Molio says wait 15 minutes; `retryAt` is epoch ms. */
+  | { kind: "too-many-attempts"; retryAt: number }
+  /** Molio's server failed. The user is let in provisionally (Task 141). */
+  | { kind: "unavailable" }
+  /** No connection to Molio. */
+  | { kind: "no-connection" }
+  | { kind: "error"; message: string };
+
+/** Card 222 — the Molio account as Settings shows it. No token. */
+export interface MolioAccountView {
+  /** `test` only in development runs. */
+  env: "test" | "prod";
+  /** `null` when nobody has logged in to Molio in this app. */
+  email: string | null;
+  /** Epoch ms when the 24-hour Molio login runs out; `null` without one. */
+  tokenExpiresAt: number | null;
+  /** Epoch ms when Molio last said yes; `null` when it never has. */
+  checkedAt: number | null;
+  /** Epoch ms when the 7-day grace ends; `null` when there is none. */
+  graceUntil: number | null;
+  /** Card 250 — "Husk mig" is on: the password is remembered. */
+  rememberMe: boolean;
+  /** Card 250 — the last licence answer, read locally: a fresh yes, a
+   *  provisional lease or a yes within the grace is `ok`. */
+  licence: "ok" | "no-license" | "unknown";
+  /** Names of the person's licences that give access to bskriver. */
+  licenceNames: string[];
+}
 
 /* ------------------------------------------------------------------ */
 /*  Start from scratch (IMP-API)                                      */
@@ -2036,7 +2115,14 @@ export type ListMolioFilesResult =
   | { kind: "no-config"; reason: "no-key" | "no-email" }
   | { kind: "no-license" }
   | { kind: "auth-failed"; message: string }
-  | { kind: "error"; message: string };
+  | { kind: "error"; message: string; cause?: MolioFailureCause };
+
+/**
+ * Card 239 — why a Molio call failed, when that is known: no
+ * connection at all (DNS, refused, offline) or Molio's side not
+ * answering (a 5xx or a timeout). Lets the UI say which.
+ */
+export type MolioFailureCause = "no-connection" | "unavailable";
 
 /** Request: which file to download. */
 export interface DownloadMolioFileRequest {
@@ -2060,6 +2146,33 @@ export type DownloadMolioFileResult =
       /** Display name (e.g. the inner zip entry name). */
       name: string;
     }
+  | { kind: "error"; message: string; cause?: MolioFailureCause };
+
+/**
+ * Card 239 — the two Molio standards a new, empty work area can start
+ * from: S020.01 (basic, everything but installations) and S020.02
+ * (installations). An allowlist: main refuses any other code.
+ */
+export type MolioStandardCode = "S020.01" | "S020.02";
+
+export interface FetchMolioStandardRequest {
+  code: MolioStandardCode;
+}
+
+/**
+ * Card 239 — fetch the newest revision of a Molio standard and return
+ * the downloaded .moliospec's path, ready for `readFillSections`.
+ *  - `no-access`: `login` covers not logged in, login expired and no
+ *    licence (the licence gate's no); `api` means the account has no
+ *    access to Molio's API (no subscription key, or 401/403).
+ *  - `not-found`: the code is not in Molio's catalogue.
+ *  - `no-connection` / `unavailable`: see `MolioFailureCause`.
+ */
+export type FetchMolioStandardResult =
+  | { kind: "ok"; path: string; revision: string; date: string }
+  | { kind: "no-access"; reason: "login" | "api" }
+  | { kind: "not-found" }
+  | { kind: MolioFailureCause }
   | { kind: "error"; message: string };
 
 /* ------------------------------------------------------------------ */
@@ -2193,10 +2306,10 @@ export interface MolioBridge {
   getDeleteImpact(req: GetDeleteImpactRequest): Promise<GetDeleteImpactResult>;
   importPrecheck(req: ImportPrecheckRequest): Promise<ImportPrecheckResult>;
   importApply(req: ImportApplyRequest): Promise<ImportApplyResult>;
-  /** SPLIT-Merge — fill an empty target work area from a source one. */
-  fillEmptyWorkSpec(
-    req: FillEmptyWorkSpecRequest,
-  ): Promise<FillEmptyWorkSpecResult>;
+  /** Card 239 — read the sections a fill would insert. Read-only. */
+  readFillSections(
+    req: ReadFillSectionsRequest,
+  ): Promise<ReadFillSectionsResult>;
   /**
    * Read the source-side tree of a moliospec the user wants to import
    * from. Read-only: main opens the file, pulls a slim summary
@@ -2374,14 +2487,22 @@ export interface MolioBridge {
   setMolioConfig(req: SetMolioConfigRequest): Promise<MolioConfigView>;
   /**
    * Test the active env's connection: calls getListOfWorkAreas to
-   * verify the subscription key works, then validates the supplied
-   * email against the License API to check entitlement. Returns a
+   * verify the subscription key works, then asks Molio again whether
+   * the person logged in to Molio has a licence (card 222). Returns a
    * structured result so the UI can render success / specific
    * failure modes without parsing strings.
    */
   testMolioConnection(
     req: TestMolioConnectionRequest,
   ): Promise<TestMolioConnectionResult>;
+  /** Card 222 — log in to Molio. One attempt; never retried by main. */
+  molioLogin(req: MolioLoginRequest): Promise<MolioLoginResult>;
+  /** Card 222 — log out of Molio and forget the login on this computer. */
+  molioLogout(): Promise<void>;
+  /** Card 222 — the Molio account for Settings. No network. */
+  getMolioAccount(): Promise<MolioAccountView>;
+  /** Card 250 — turn "Husk mig" off: forget the Molio password now. */
+  molioStopRemembering(): Promise<MolioAccountView>;
   /**
    * RELEASE-A5 — sign in to Glasshouse. On success the main side
    * persists the issued Molio keys + access token via safeStorage,
@@ -2396,6 +2517,14 @@ export interface MolioBridge {
   /** Cheap query — how long is left on the current session?
    *  Returns `signedIn: false` when no session is active. */
   glasshouseSessionStatus(): Promise<GlasshouseSessionStatus>;
+  /**
+   * Card 250 — sign in to Glasshouse in the system browser (OAuth).
+   * Resolves when the browser has come back, the user cancelled, or
+   * the attempt timed out. Starting again cancels the one before.
+   */
+  glasshouseBrowserSignIn(): Promise<GlasshouseBrowserSignInResult>;
+  /** Card 250 — cancel the browser sign-in in progress, if any. */
+  glasshouseBrowserSignInCancel(): Promise<void>;
   /**
    * Fetch a Molio reference document (Basic spec or Instructions)
    * for a given revisionId. Main checks license once per session
@@ -2442,6 +2571,10 @@ export interface MolioBridge {
   downloadMolioFile(
     req: DownloadMolioFileRequest,
   ): Promise<DownloadMolioFileResult>;
+  /** Card 239 — fetch S020.01 or S020.02 from Molio (bskriver only). */
+  fetchMolioStandard(
+    req: FetchMolioStandardRequest,
+  ): Promise<FetchMolioStandardResult>;
   /**
    * IMP-API — Save dialog → copy bundled blank template → return
    * the chosen path. Renderer then calls `openFile(path)` to load
@@ -2687,8 +2820,8 @@ export const Channels = {
   // Import from another moliospec (Slice 6K).
   importPrecheck: "import:precheck",
   importApply: "import:apply",
-  // SPLIT-Merge (#248) — fill an empty work area from a standard.
-  fillEmptyWorkSpec: "workSpec:fill-empty",
+  // Card 239 — read the sections of a standard for a fill.
+  readFillSections: "workSpec:read-fill-sections",
   /**
    * Read-only IPC used by the Import modal to fetch the source-side
    * tree before precheck. See `readImportSource` on MolioBridge.
@@ -2795,6 +2928,12 @@ export const Channels = {
   getMolioConfig: "molioApi:get-config",
   setMolioConfig: "molioApi:set-config",
   testMolioConnection: "molioApi:test-connection",
+  /** Card 222 — the Molio login for the licence check. */
+  molioLogin: "molioApi:molio-login",
+  molioLogout: "molioApi:molio-logout",
+  getMolioAccount: "molioApi:get-molio-account",
+  /** Card 250 — "Husk mig" off. */
+  molioStopRemembering: "molioApi:molio-stop-remembering",
   /**
    * RELEASE-A5 — Glasshouse sign-in / sign-out / session status.
    * Replaces the manual subscription-key flow in Settings.
@@ -2802,6 +2941,9 @@ export const Channels = {
   glasshouseSignIn: "molioApi:glasshouse-sign-in",
   glasshouseSignOut: "molioApi:glasshouse-sign-out",
   glasshouseSessionStatus: "molioApi:glasshouse-session-status",
+  /** Card 250 — Glasshouse sign-in in the browser (OAuth + PKCE). */
+  glasshouseBrowserSignIn: "molioApi:glasshouse-browser-sign-in",
+  glasshouseBrowserSignInCancel: "molioApi:glasshouse-browser-sign-in-cancel",
   /**
    * MAPI5 — fetch a Basic spec or Instructions document for a
    * revisionId. License is checked once per session; content is
@@ -2830,6 +2972,8 @@ export const Channels = {
    * userData; returns the path.
    */
   downloadMolioFile: "molioApi:download-file",
+  /** Card 239 — fetch S020.01 / S020.02 for a fill (bskriver only). */
+  fetchMolioStandard: "molioApi:fetch-standard",
   /** IMP-API — Start from scratch. Main asks where to save, copies
    *  the bundled blank template, opens the new file, returns its
    *  FilePayload. */
@@ -2934,10 +3078,33 @@ export type UpdateState =
   | { kind: "upToDate"; checkedAt: number }
   | { kind: "available"; version: string }
   | { kind: "downloading"; version: string; percent: number }
-  /** Downloaded and waiting. Installs itself when the app next quits. */
-  | { kind: "ready"; version: string }
+  /**
+   * Downloaded and waiting. On macOS it installs itself when the app
+   * next quits; on Windows only when the user asks for it (card 212,
+   * see {@link installsOnQuit}). `critical` comes from the feed: a
+   * critical update cannot be skipped.
+   */
+  | { kind: "ready"; version: string; critical: boolean }
   | { kind: "error"; message: string }
   | { kind: "unsupported"; reason: "dev" | "noChannel" };
+
+/**
+ * Does a downloaded update install itself when the app quits?
+ *
+ * On macOS, yes. On Windows, no (card 212, owner decision 2026-12-03):
+ * the quiet install at quit runs WITHOUT administrator rights, so an
+ * installation in Program Files failed with "The specified path does
+ * not exist" and nothing was installed - and nobody was told. On
+ * Windows the update now installs only when the user presses "Restart
+ * and install now", which runs the installer in the foreground, where
+ * Windows can ask for permission.
+ *
+ * One rule for both processes: main sets `autoInstallOnAppQuit` from
+ * it, and the renderer decides from it what to say and show.
+ */
+export function installsOnQuit(platform: string): boolean {
+  return platform !== "win32";
+}
 
 /**
  * Answer to "restart and install now".
@@ -2945,7 +3112,7 @@ export type UpdateState =
  * `unsaved` is the interesting one: the app is about to quit, and
  * quitting with unsaved edits is the worst thing an update could do to
  * someone. The renderer tells the user to save first; the update stays
- * downloaded and installs on the next ordinary quit either way.
+ * downloaded either way.
  */
 /** One link in the About panel. `labelKey` is an i18n key. */
 export interface AppInfoLink {

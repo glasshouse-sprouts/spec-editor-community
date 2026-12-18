@@ -8,13 +8,23 @@
  * a sandboxed context where localStorage throws doesn't take the app
  * down.
  *
- *   "web"   (default) — editor fills the pane fluidly.
- *   "print" — editor content is constrained to A4 content width with
- *             a white "page" backdrop and grey gutter, so the writing
- *             experience roughly matches the printed PDF.
+ *   "print" (default) — editor content is constrained to A4 content
+ *             width with a white "page" backdrop and grey gutter, so the
+ *             writing experience roughly matches the printed PDF.
+ *   "web"   — editor fills the pane fluidly.
+ *
+ * Default changed from "web" to "print" (owner decision 2026-11-08,
+ * card 218). The app used to write the value on every launch, so a
+ * stored "web" cannot tell a choice from the old default. The owner
+ * chose to move every user to the new default once: the first read
+ * after the update sets "print" and records LAYOUT_MODE_DEFAULT_V2_KEY;
+ * from then on the stored value is honoured as before.
  */
 
 export const LAYOUT_MODE_KEY = "molio2.layoutMode";
+
+/** Set once the one-time move to the "print" default has run. */
+export const LAYOUT_MODE_DEFAULT_V2_KEY = "molio2.layoutMode.defaultV2";
 
 export type LayoutMode = "web" | "print";
 
@@ -26,15 +36,19 @@ export interface KeyValueStore {
 
 /**
  * Read the saved layout mode. Missing/invalid values default to
- * `"web"` — the fluid, familiar view is the safe default on first
- * launch.
+ * `"print"`. The first read after the update moves the user to
+ * `"print"` once (see the file comment).
  */
 export function readLayoutMode(store: KeyValueStore): LayoutMode {
   try {
-    const raw = store.getItem(LAYOUT_MODE_KEY);
-    return raw === "print" ? "print" : "web";
+    if (store.getItem(LAYOUT_MODE_DEFAULT_V2_KEY) !== "true") {
+      store.setItem(LAYOUT_MODE_KEY, "print");
+      store.setItem(LAYOUT_MODE_DEFAULT_V2_KEY, "true");
+      return "print";
+    }
+    return store.getItem(LAYOUT_MODE_KEY) === "web" ? "web" : "print";
   } catch {
-    return "web";
+    return "print";
   }
 }
 

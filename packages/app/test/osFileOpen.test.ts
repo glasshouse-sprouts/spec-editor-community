@@ -17,6 +17,8 @@
  * Electron is mocked — these tests run in plain Node, and the real
  * `app` object only exists inside a running Electron process.
  */
+import { resolve } from "node:path";
+
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const electronMock = vi.hoisted(() => ({
@@ -103,7 +105,7 @@ describe("moliospecPathFromArgv", () => {
   it("resolves a relative path against the launching directory", () => {
     expect(
       moliospecPathFromArgv(["/bin/app", "demo.moliospec"], "/Users/me/work"),
-    ).toBe("/Users/me/work/demo.moliospec");
+    ).toBe(resolve("/Users/me/work", "demo.moliospec"));
   });
 
   it("survives junk in the argv array", () => {
