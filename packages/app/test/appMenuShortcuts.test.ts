@@ -46,9 +46,6 @@ vi.mock("electron", () => {
 vi.mock("../src/main/osFileOpen.js", () => ({ initOsFileOpen: () => false }));
 vi.mock("../src/main/handlers/index.js", () => ({}));
 vi.mock("../src/main/appUpdater.js", () => ({ initAppUpdater: () => {} }));
-vi.mock("../src/main/glasshouseDeepLink.js", () => ({
-  initGlasshouseDeepLink: () => {},
-}));
 
 const { appMenuTemplate } = await import("../src/main/index.js");
 

@@ -630,21 +630,19 @@ export function App(): JSX.Element {
       // exception) is shown in the modal, which stays open.
       // Card 241: `opts` also carries the Export options dialog's
       // colour choices (hide / leave out), added by the controller.
-      void docxExport
-        .exportSpecs(refs, opts)
-        .then(
-          (summary) => {
-            const status = docxSummaryToStatus(summary, t);
-            if (status == null) exportController.close();
-            else exportController.showStatus(status);
-          },
-          (err: unknown) => {
-            exportController.showStatus({
-              kind: "error",
-              message: friendlyErrorForDialog(err),
-            });
-          },
-        );
+      void docxExport.exportSpecs(refs, opts).then(
+        (summary) => {
+          const status = docxSummaryToStatus(summary, t);
+          if (status == null) exportController.close();
+          else exportController.showStatus(status);
+        },
+        (err: unknown) => {
+          exportController.showStatus({
+            kind: "error",
+            message: friendlyErrorForDialog(err),
+          });
+        },
+      );
     },
   );
 
@@ -2529,305 +2527,501 @@ export function App(): JSX.Element {
   return (
     <ReaderModeProvider value={readerMode}>
       <div className="app" {...dragHandlers}>
-          {/* Windows only — returns null on macOS and Linux. */}
-          <WindowTitleBar
-            title={headerTitle}
-            dirty={dirty && state.kind === "loaded"}
-            filePath={state.kind === "loaded" ? state.data.path : null}
-          />
-          <header className="app__header">
-            <div className="app__header-left">
-              {/* Polish pass 2026-04-22 — the sidebar collapse/expand
-               *  button used to live here. It's now inside the sidebar
-               *  itself (left of the filter input when expanded, top of
-               *  the rail when collapsed) so all project-nav controls
-               *  cluster in one place. See Sidebar.tsx. */}
-              {/* Card 212 — "Update ready" after the user pressed
-               *  "Wait" on Windows. Drawn after the license dot by CSS
-               *  (`order` in .update-pill); it sits up here in the
-               *  source so the Community straddler patch, which cuts
-               *  the license pill out below, still applies. */}
-              {updateNotice.view.button && (
-                <UpdateReadyButton
-                  version={updateNotice.view.version}
-                  critical={updateNotice.view.critical}
-                  onOpen={updateNotice.reopen}
-                />
-              )}
-              {/* Task 64 — hidden on Windows: the title strip above
-               *  already shows this exact string, and repeating it here
-               *  is the "product name twice" complaint. */}
-              {!isWindows && (
-                <h1 className="app__title">
-                  {dirty && state.kind === "loaded" && (
-                    <span className="app__dirty-dot" aria-hidden="true">
-                      ●
-                    </span>
-                  )}
-                  {headerTitle}
-                </h1>
-              )}
-            </div>
-            <div className="app__header-meta">
-              {/* Filename + schema indicator used to live here. Removed
-               *  2026-04-22 — the project name now fills the title slot,
-               *  and the filename is visible in the OS window title bar. */}
-              {state.kind === "loaded" && (
-                <SearchBox
-                  data={state.data}
-                  edits={edits}
-                  platform={window.molio.platform}
-                  onOpen={jumpToSearchHit}
-                />
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  className={`btn-compact${compactView ? " is-on" : ""}`}
-                  onClick={() => setCompactView((v) => !v)}
-                  aria-pressed={compactView}
-                  title={
-                    compactView
-                      ? t("header.compact.on")
-                      : t("header.compact.off")
-                  }
-                >
-                  {t("header.compact.label")}
-                </button>
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  className={`btn-print-toggle${
-                    layoutMode === "print" ? " is-on" : ""
-                  }`}
-                  onClick={() =>
-                    setLayoutMode(layoutMode === "print" ? "web" : "print")
-                  }
-                  aria-pressed={layoutMode === "print"}
-                  aria-label={t("header.printLayout.ariaLabel")}
-                  title={
-                    layoutMode === "print"
-                      ? t("header.printLayout.on")
-                      : t("header.printLayout.off")
-                  }
-                >
-                  <FileTextIcon size={16} aria-hidden="true" />
-                </button>
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  className="btn-icon"
-                  onClick={() =>
-                    setTabs((s) => openOrFocusTab(s, { kind: "highlights" }))
-                  }
-                  aria-label={t("header.highlights.label")}
-                  title={t("header.highlights.tooltip")}
-                >
-                  <HighlighterIcon size={16} aria-hidden="true" />
-                </button>
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  className="btn-icon"
-                  onClick={() => setExportOptionsOpen(true)}
-                  aria-label={t("header.exportOptions.label")}
-                  title={t("header.exportOptions.tooltip")}
-                >
-                  <ExportOptionsIcon size={16} aria-hidden="true" />
-                </button>
-              )}
-              {/* Community edition: Compare versions (toggle + Revisions) removed. */}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  className="btn-icon"
-                  onClick={exportController.open}
-                  disabled={!exportController.hasTargets}
-                  aria-label={t("header.export.label")}
-                  title={
-                    exportController.hasTargets
-                      ? t("header.export.ready")
-                      : t("header.export.empty")
-                  }
-                >
-                  <PrinterIcon size={16} aria-hidden="true" />
-                </button>
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  onClick={() => void handleRequestImport()}
-                  title={t("header.import.tooltip")}
-                  disabled={readerMode}
-                >
-                  {t("header.import.label")}
-                </button>
-              )}
-              {state.kind === "loaded" && (
-                <button
-                  type="button"
-                  onClick={() => void save({ force: false })}
-                  disabled={!dirty || isSaving}
-                  title={
-                    dirty ? t("header.save.tooltip") : t("header.save.clean")
-                  }
-                >
-                  {isSaving ? t("common.saving") : t("common.save")}
-                </button>
-              )}
-              <button type="button" onClick={handleOpen}>
-                {t("header.openFile.label")}
+        {/* Windows only — returns null on macOS and Linux. */}
+        <WindowTitleBar
+          title={headerTitle}
+          dirty={dirty && state.kind === "loaded"}
+          filePath={state.kind === "loaded" ? state.data.path : null}
+        />
+        <header className="app__header">
+          <div className="app__header-left">
+            {/* Polish pass 2026-04-22 — the sidebar collapse/expand
+             *  button used to live here. It's now inside the sidebar
+             *  itself (left of the filter input when expanded, top of
+             *  the rail when collapsed) so all project-nav controls
+             *  cluster in one place. See Sidebar.tsx. */}
+            {/* Card 212 — "Update ready" after the user pressed
+             *  "Wait" on Windows. Drawn after the license dot by CSS
+             *  (`order` in .update-pill); it sits up here in the
+             *  source so the Community straddler patch, which cuts
+             *  the license pill out below, still applies. */}
+            {updateNotice.view.button && (
+              <UpdateReadyButton
+                version={updateNotice.view.version}
+                critical={updateNotice.view.critical}
+                onOpen={updateNotice.reopen}
+              />
+            )}
+            {/* Task 64 — hidden on Windows: the title strip above
+             *  already shows this exact string, and repeating it here
+             *  is the "product name twice" complaint. */}
+            {!isWindows && (
+              <h1 className="app__title">
+                {dirty && state.kind === "loaded" && (
+                  <span className="app__dirty-dot" aria-hidden="true">
+                    ●
+                  </span>
+                )}
+                {headerTitle}
+              </h1>
+            )}
+          </div>
+          <div className="app__header-meta">
+            {/* Filename + schema indicator used to live here. Removed
+             *  2026-04-22 — the project name now fills the title slot,
+             *  and the filename is visible in the OS window title bar. */}
+            {state.kind === "loaded" && (
+              <SearchBox
+                data={state.data}
+                edits={edits}
+                platform={window.molio.platform}
+                onOpen={jumpToSearchHit}
+              />
+            )}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                className={`btn-compact${compactView ? " is-on" : ""}`}
+                onClick={() => setCompactView((v) => !v)}
+                aria-pressed={compactView}
+                title={
+                  compactView ? t("header.compact.on") : t("header.compact.off")
+                }
+              >
+                {t("header.compact.label")}
               </button>
+            )}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                className={`btn-print-toggle${
+                  layoutMode === "print" ? " is-on" : ""
+                }`}
+                onClick={() =>
+                  setLayoutMode(layoutMode === "print" ? "web" : "print")
+                }
+                aria-pressed={layoutMode === "print"}
+                aria-label={t("header.printLayout.ariaLabel")}
+                title={
+                  layoutMode === "print"
+                    ? t("header.printLayout.on")
+                    : t("header.printLayout.off")
+                }
+              >
+                <FileTextIcon size={16} aria-hidden="true" />
+              </button>
+            )}
+            {state.kind === "loaded" && (
               <button
                 type="button"
                 className="btn-icon"
-                onClick={() => setSettingsOpen(true)}
-                aria-label={t("header.settings.label")}
-                title={t("header.settings.tooltip")}
+                onClick={() =>
+                  setTabs((s) => openOrFocusTab(s, { kind: "highlights" }))
+                }
+                aria-label={t("header.highlights.label")}
+                title={t("header.highlights.tooltip")}
               >
-                <SettingsIcon size={16} aria-hidden="true" />
+                <HighlighterIcon size={16} aria-hidden="true" />
               </button>
-            </div>
-          </header>
-
-          <ReaderModeBanner />
-
-          {/* Community edition: reference banner (Compare versions) removed. */}
-
-          {/* RELOAD-2 — the open file changed on disk under us. */}
-          {state.kind === "loaded" && changedOnDisk && (
-            <div
-              className="disk-change-banner"
-              role="status"
-              aria-live="polite"
+            )}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={() => setExportOptionsOpen(true)}
+                aria-label={t("header.exportOptions.label")}
+                title={t("header.exportOptions.tooltip")}
+              >
+                <ExportOptionsIcon size={16} aria-hidden="true" />
+              </button>
+            )}
+            {/* Community edition: Compare versions (toggle + Revisions) removed. */}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                className="btn-icon"
+                onClick={exportController.open}
+                disabled={!exportController.hasTargets}
+                aria-label={t("header.export.label")}
+                title={
+                  exportController.hasTargets
+                    ? t("header.export.ready")
+                    : t("header.export.empty")
+                }
+              >
+                <PrinterIcon size={16} aria-hidden="true" />
+              </button>
+            )}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                onClick={() => void handleRequestImport()}
+                title={t("header.import.tooltip")}
+                disabled={readerMode}
+              >
+                {t("header.import.label")}
+              </button>
+            )}
+            {state.kind === "loaded" && (
+              <button
+                type="button"
+                onClick={() => void save({ force: false })}
+                disabled={!dirty || isSaving}
+                title={
+                  dirty ? t("header.save.tooltip") : t("header.save.clean")
+                }
+              >
+                {isSaving ? t("common.saving") : t("common.save")}
+              </button>
+            )}
+            <button type="button" onClick={handleOpen}>
+              {t("header.openFile.label")}
+            </button>
+            <button
+              type="button"
+              className="btn-icon"
+              onClick={() => setSettingsOpen(true)}
+              aria-label={t("header.settings.label")}
+              title={t("header.settings.tooltip")}
             >
-              <span className="disk-change-banner__label">
-                {t("diskChange.label")}
-              </span>
-              <button
-                type="button"
-                className="disk-change-banner__reload"
-                onClick={requestReload}
-              >
-                {t("diskChange.reload")}
-              </button>
-              <button
-                type="button"
-                className="disk-change-banner__dismiss"
-                onClick={dismissDiskChange}
-                aria-label={t("common.dismissError")}
-              >
-                <XIcon size={14} aria-hidden="true" />
-              </button>
+              <SettingsIcon size={16} aria-hidden="true" />
+            </button>
+          </div>
+        </header>
+
+        <ReaderModeBanner />
+
+        {/* Community edition: reference banner (Compare versions) removed. */}
+
+        {/* RELOAD-2 — the open file changed on disk under us. */}
+        {state.kind === "loaded" && changedOnDisk && (
+          <div className="disk-change-banner" role="status" aria-live="polite">
+            <span className="disk-change-banner__label">
+              {t("diskChange.label")}
+            </span>
+            <button
+              type="button"
+              className="disk-change-banner__reload"
+              onClick={requestReload}
+            >
+              {t("diskChange.reload")}
+            </button>
+            <button
+              type="button"
+              className="disk-change-banner__dismiss"
+              onClick={dismissDiskChange}
+              aria-label={t("common.dismissError")}
+            >
+              <XIcon size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
+        {state.kind === "loaded" && (
+          <TabBar
+            tabs={tabs}
+            /* FIX-NameOverlay: use the overlay so pending name edits
+             show in tab titles before Save. */
+            data={displayData ?? state.data}
+            dirtyTabIds={dirtyTabIds}
+            onSelect={wrapSelectTab}
+            onClose={handleCloseTab}
+          />
+        )}
+
+        {dropError && (
+          <div className="drop-error" role="alert">
+            <span className="drop-error__message">{dropError}</span>
+            <button
+              type="button"
+              className="drop-error__dismiss"
+              onClick={dismissDropError}
+              aria-label={t("common.dismissError")}
+            >
+              ×
+            </button>
+          </div>
+        )}
+
+        <div className="app__body">
+          {state.kind === "idle" && (
+            <WelcomeScreen
+              recentFiles={recentFiles}
+              onOpenDialog={() => {
+                void handleOpen();
+              }}
+              onOpenPath={(p) => {
+                void openPath(p);
+              }}
+              onRemoveRecent={removeRecent}
+              onStartFromScratch={() => {
+                // IMP-API — create a brand-new file. Main shows
+                // the save dialog and copies the bundled blank
+                // template to the chosen path. We open the file
+                // afterwards via the same path that handles every
+                // other open.
+                void (async () => {
+                  const res = await window.molio.createEmptyProject();
+                  if (res.kind === "ok") {
+                    void openPath(res.path);
+                  }
+                  // cancelled → no-op; error → handled silently for
+                  // now (saveDialog failures are rare in practice).
+                })();
+              }}
+            />
+          )}
+
+          {state.kind === "loading" && (
+            <div className="app__empty">
+              <p>{t("loading.opening", { path: state.path })}</p>
+            </div>
+          )}
+
+          {state.kind === "error" && (
+            <div className="app__empty">
+              <pre className="error">
+                {t("loading.errorPrefix")}: {state.message}
+              </pre>
             </div>
           )}
 
           {state.kind === "loaded" && (
-            <TabBar
-              tabs={tabs}
-              /* FIX-NameOverlay: use the overlay so pending name edits
-             show in tab titles before Save. */
-              data={displayData ?? state.data}
-              dirtyTabIds={dirtyTabIds}
-              onSelect={wrapSelectTab}
-              onClose={handleCloseTab}
-            />
-          )}
-
-          {dropError && (
-            <div className="drop-error" role="alert">
-              <span className="drop-error__message">{dropError}</span>
-              <button
-                type="button"
-                className="drop-error__dismiss"
-                onClick={dismissDropError}
-                aria-label={t("common.dismissError")}
-              >
-                ×
-              </button>
-            </div>
-          )}
-
-          <div className="app__body">
-            {state.kind === "idle" && (
-              <WelcomeScreen
-                recentFiles={recentFiles}
-                onOpenDialog={() => {
-                  void handleOpen();
-                }}
-                onOpenPath={(p) => {
-                  void openPath(p);
-                }}
-                onRemoveRecent={removeRecent}
-                onStartFromScratch={() => {
-                  // IMP-API — create a brand-new file. Main shows
-                  // the save dialog and copies the bundled blank
-                  // template to the chosen path. We open the file
-                  // afterwards via the same path that handles every
-                  // other open.
-                  void (async () => {
-                    const res = await window.molio.createEmptyProject();
-                    if (res.kind === "ok") {
-                      void openPath(res.path);
-                    }
-                    // cancelled → no-op; error → handled silently for
-                    // now (saveDialog failures are rare in practice).
-                  })();
-                }}
-              />
-            )}
-
-            {state.kind === "loading" && (
-              <div className="app__empty">
-                <p>{t("loading.opening", { path: state.path })}</p>
-              </div>
-            )}
-
-            {state.kind === "error" && (
-              <div className="app__empty">
-                <pre className="error">
-                  {t("loading.errorPrefix")}: {state.message}
-                </pre>
-              </div>
-            )}
-
-            {state.kind === "loaded" && (
-              <>
-                <Sidebar
-                  /* FIX-NameOverlay: use the overlay so pending name
+            <>
+              <Sidebar
+                /* FIX-NameOverlay: use the overlay so pending name
                  edits show in the sidebar tree before Save. */
-                  data={displayData ?? state.data}
-                  selection={activeTab(tabs).target}
-                  onSelect={openTarget}
-                  onDuplicateBdb={handleRequestDuplicateBdb}
-                  onCreatePfbbChild={handleRequestCreatePfbbChild}
-                  onNewControlPlan={handleRequestNewControlPlan}
-                  onDeleteControlPlan={handleRequestDeleteControlPlan}
-                  onMoveControlPlan={handleRequestMoveControlPlan}
-                  onMoveWorkSpecToContract={handleRequestMoveWorkSpec}
-                  onDeleteWorkSpec={handleRequestDeleteWorkSpec}
-                  onDeleteBdb={handleRequestDeleteBdb}
-                  onRequestEditWorkSpec={handleRequestEditWorkSpec}
-                  onRequestEditBdb={handleRequestEditBdb}
+                data={displayData ?? state.data}
+                selection={activeTab(tabs).target}
+                onSelect={openTarget}
+                onDuplicateBdb={handleRequestDuplicateBdb}
+                onCreatePfbbChild={handleRequestCreatePfbbChild}
+                onNewControlPlan={handleRequestNewControlPlan}
+                onDeleteControlPlan={handleRequestDeleteControlPlan}
+                onMoveControlPlan={handleRequestMoveControlPlan}
+                onMoveWorkSpecToContract={handleRequestMoveWorkSpec}
+                onDeleteWorkSpec={handleRequestDeleteWorkSpec}
+                onDeleteBdb={handleRequestDeleteBdb}
+                onRequestEditWorkSpec={handleRequestEditWorkSpec}
+                onRequestEditBdb={handleRequestEditBdb}
+                onFillFromStandard={(wsId) => setFillFromStandardWsId(wsId)}
+                fillFromStandardEligible={fillFromStandardEligible}
+                onManageAttachments={handleRequestManageAttachments}
+                onRequestOpenAttachment={(id) =>
+                  void handleRequestOpenAttachment(id)
+                }
+                onRequestRenameAttachment={handleRequestRenameAttachment}
+                onRequestDeleteAttachment={handleRequestDeleteAttachment}
+                onRequestMoveAttachment={handleRequestMoveAttachment}
+                onRequestEditCp={handleRequestEditCp}
+                effectiveContractCodeFor={(id, orig) =>
+                  getEffectiveContractCode(edits, id, orig)
+                }
+                effectiveContractNameFor={(id, orig) =>
+                  getEffectiveContractName(edits, id, orig)
+                }
+                effectiveWorkSpecContractFor={(wid, orig) =>
+                  getEffectiveWorkSpecContract(edits, wid, orig)
+                }
+                isContractPendingDelete={(id) =>
+                  isPendingDelete(edits, "contract", id)
+                }
+                isVirtualWorkSpec={(id) => {
+                  const ws = findWorkSpecById(state.data, id);
+                  return ws != null && isVirtualWorkSpecInfo(ws);
+                }}
+                isWorkSpecPendingDelete={(id) => {
+                  if (isPendingDelete(edits, "workSpec", id)) return true;
+                  const ws = findWorkSpecById(state.data, id);
+                  if (!ws) return false;
+                  const effContract = getEffectiveWorkSpecContract(
+                    edits,
+                    ws.id,
+                    ws.contractId,
+                  );
+                  return (
+                    effContract !== null &&
+                    isPendingDelete(edits, "contract", effContract)
+                  );
+                }}
+                isBdbPendingDelete={(id) => {
+                  if (isPendingDelete(edits, "bdb", id)) return true;
+                  const b = findBdbById(state.data, id);
+                  if (!b || b.workSpecId == null) return false;
+                  if (isPendingDelete(edits, "workSpec", b.workSpecId))
+                    return true;
+                  const ws = state.data.workSpecs.find(
+                    (w) => w.id === b.workSpecId,
+                  );
+                  if (!ws) return false;
+                  const effContract = getEffectiveWorkSpecContract(
+                    edits,
+                    ws.id,
+                    ws.contractId,
+                  );
+                  return (
+                    effContract !== null &&
+                    isPendingDelete(edits, "contract", effContract)
+                  );
+                }}
+                isControlPlanPendingDelete={(cpId) => {
+                  // FIX-DelCpStrike 2026-05-11. Direct CP delete patch OR
+                  // the parent BDB carries a delete patch with
+                  // `deleteControlPlans: true`. WA / contract cascades
+                  // don't propagate to CPs (those CPs survive as
+                  // unlinked plans).
+                  if (isPendingDelete(edits, "controlPlan", cpId)) return true;
+                  const parent = state.data.bdbs.find((b) =>
+                    b.controlPlanIds.includes(cpId),
+                  );
+                  if (!parent) return false;
+                  return bdbDeleteIncludesCps(edits, parent.id);
+                }}
+                onRestoreContract={(id) => handleRestoreDelete("contract", id)}
+                onRestoreWorkSpec={(id) => handleRestoreDelete("workSpec", id)}
+                onRestoreBdb={(id) => handleRestoreDelete("bdb", id)}
+                onRestoreControlPlan={(id) =>
+                  handleRestoreDelete("controlPlan", id)
+                }
+                collapsed={sidebarCollapsed}
+                onToggleCollapsed={() =>
+                  setSidebarPrefs((s) => handleSidebarToggle(s, activeTabKind))
+                }
+              />
+              <main className="main-pane">
+                {pfbbOrphanState ? (
+                  <>
+                    <PfbbMigrationBanner
+                      orphanCount={pfbbOrphanState.orphanBdbIds.length}
+                      sourceWorkAreaNames={pfbbOrphanState.sourceWorkAreaNames}
+                      onMigrate={() => {
+                        void confirmMigrateOrphanPfbbMasters();
+                      }}
+                      onDismiss={dismissPfbbMigrationBanner}
+                      isMigrating={pfbbOrphanState.migrating}
+                    />
+                    {pfbbOrphanState.error ? (
+                      <div
+                        className="pfbb-migration-banner__error"
+                        role="alert"
+                      >
+                        {pfbbOrphanState.error}
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
+                <MainPane
+                  data={dataForMainPane ?? state.data}
+                  target={activeTab(tabs).target}
                   onFillFromStandard={(wsId) => setFillFromStandardWsId(wsId)}
                   fillFromStandardEligible={fillFromStandardEligible}
-                  onManageAttachments={handleRequestManageAttachments}
-                  onRequestOpenAttachment={(id) =>
-                    void handleRequestOpenAttachment(id)
+                  onFillWorkSpec={workSpecFill.fill}
+                  tocFilter={activeTabUi.filter}
+                  onTocFilterChange={(q) => patchActiveTabUi({ filter: q })}
+                  tocCollapsedNodeIds={activeTabUi.collapsedNodeIds}
+                  onTocCollapsedNodeIdsChange={(next) =>
+                    patchActiveTabUi({ collapsedNodeIds: next })
                   }
-                  onRequestRenameAttachment={handleRequestRenameAttachment}
-                  onRequestDeleteAttachment={handleRequestDeleteAttachment}
-                  onRequestMoveAttachment={handleRequestMoveAttachment}
-                  onRequestEditCp={handleRequestEditCp}
+                  refSubTab={activeTabUi.refSubTab}
+                  onRefSubTabChange={(t) => patchActiveTabUi({ refSubTab: t })}
+                  refPanelCollapsed={activeTabUi.refPanelCollapsed}
+                  onToggleRefPanelCollapsed={toggleRefPanelCollapsed}
+                  compactView={compactView}
+                  layoutMode={layoutMode}
+                  editedBodyFor={editedBodyFor}
+                  onEditBody={onEditBody}
+                  pfbbSupplementFor={pfbbSupplementFor}
+                  onPfbbSupplementBodyChange={onPfbbSupplementBodyChange}
+                  editedCpTitleFor={editedCpTitleFor}
+                  onEditCpTitle={onEditCpTitle}
+                  editedCpHeaderFor={editedCpHeaderFor}
+                  onEditCpHeader={onEditCpHeader}
+                  editedCpRowCellFor={editedCpRowCellFor}
+                  onEditCpRowCell={onEditCpRowCell}
+                  onRequestAddRow={handleRequestAddRow}
+                  onRequestAddHeader={handleRequestAddHeader}
+                  onRequestDeleteRow={handleRequestDeleteRow}
                   effectiveContractCodeFor={(id, orig) =>
                     getEffectiveContractCode(edits, id, orig)
                   }
                   effectiveContractNameFor={(id, orig) =>
                     getEffectiveContractName(edits, id, orig)
                   }
+                  isContractEditedFor={(id) => isContractEdited(edits, id)}
+                  // Phase 8 round 2 — Reader mode: every edit-trigger
+                  // handler below is replaced with a no-op (or
+                  // undefined for optional props) so the modal-opening
+                  // flows can't fire. Buttons + menu items are still
+                  // clickable; the user gets the banner cue to explain
+                  // why nothing happens. View actions (open
+                  // attachment, show global, select) stay live.
+                  onRequestNewContract={
+                    readerMode ? () => {} : handleRequestNewContract
+                  }
+                  onSeedDefaultContracts={
+                    readerMode ? () => {} : handleSeedDefaultContracts
+                  }
+                  onRequestEditContract={
+                    readerMode ? () => {} : handleRequestEditContract
+                  }
+                  onRequestDeleteContract={
+                    readerMode ? () => {} : handleRequestDeleteContract
+                  }
+                  effectiveProjectField={(field, orig) =>
+                    getEffectiveProjectField(edits, field, orig)
+                  }
+                  referencelistDatesFor={referencelistDatesFor}
+                  isProjectEdited={isProjectEdited(edits)}
+                  onRequestEditProject={
+                    readerMode ? undefined : handleRequestEditProject
+                  }
+                  selection={activeTab(tabs).target}
+                  onSelect={openTarget}
+                  onDuplicateBdb={
+                    readerMode ? undefined : handleRequestDuplicateBdb
+                  }
+                  onCreatePfbbChild={
+                    readerMode ? undefined : handleRequestCreatePfbbChild
+                  }
+                  onNewControlPlan={
+                    readerMode ? undefined : handleRequestNewControlPlan
+                  }
+                  onDeleteControlPlan={
+                    readerMode ? undefined : handleRequestDeleteControlPlan
+                  }
+                  onMoveControlPlan={
+                    readerMode ? undefined : handleRequestMoveControlPlan
+                  }
+                  onMoveWorkSpecToContract={
+                    readerMode ? undefined : handleRequestMoveWorkSpec
+                  }
+                  onDeleteWorkSpec={
+                    readerMode ? undefined : handleRequestDeleteWorkSpec
+                  }
+                  onDeleteBdb={readerMode ? undefined : handleRequestDeleteBdb}
+                  onRequestEditWorkSpec={
+                    readerMode ? undefined : handleRequestEditWorkSpec
+                  }
+                  onRequestEditBdb={
+                    readerMode ? undefined : handleRequestEditBdb
+                  }
+                  onManageAttachments={
+                    readerMode ? undefined : handleRequestManageAttachments
+                  }
+                  onShowGlobalAttachments={handleShowGlobalAttachments}
+                  onRequestOpenAttachment={(id) =>
+                    void handleRequestOpenAttachment(id)
+                  }
+                  onRequestRenameAttachment={
+                    readerMode ? undefined : handleRequestRenameAttachment
+                  }
+                  onRequestDeleteAttachment={
+                    readerMode ? undefined : handleRequestDeleteAttachment
+                  }
+                  onRequestMoveAttachment={
+                    readerMode ? undefined : handleRequestMoveAttachment
+                  }
+                  onRequestEditCp={readerMode ? undefined : handleRequestEditCp}
                   effectiveWorkSpecContractFor={(wid, orig) =>
                     getEffectiveWorkSpecContract(edits, wid, orig)
                   }
@@ -2873,11 +3067,6 @@ export function App(): JSX.Element {
                     );
                   }}
                   isControlPlanPendingDelete={(cpId) => {
-                    // FIX-DelCpStrike 2026-05-11. Direct CP delete patch OR
-                    // the parent BDB carries a delete patch with
-                    // `deleteControlPlans: true`. WA / contract cascades
-                    // don't propagate to CPs (those CPs survive as
-                    // unlinked plans).
                     if (isPendingDelete(edits, "controlPlan", cpId))
                       return true;
                     const parent = state.data.bdbs.find((b) =>
@@ -2896,1118 +3085,893 @@ export function App(): JSX.Element {
                   onRestoreControlPlan={(id) =>
                     handleRestoreDelete("controlPlan", id)
                   }
-                  collapsed={sidebarCollapsed}
-                  onToggleCollapsed={() =>
-                    setSidebarPrefs((s) =>
-                      handleSidebarToggle(s, activeTabKind),
-                    )
-                  }
-                />
-                <main className="main-pane">
-                  {pfbbOrphanState ? (
-                    <>
-                      <PfbbMigrationBanner
-                        orphanCount={pfbbOrphanState.orphanBdbIds.length}
-                        sourceWorkAreaNames={
-                          pfbbOrphanState.sourceWorkAreaNames
+                  isPendingDelete={activeTabPendingDelete !== null}
+                  pendingDeleteRestoreLabel={activeTabPendingDelete?.label}
+                  onRestorePendingDelete={activeTabPendingDelete?.restore}
+                  onOpenExport={exportController.open}
+                  onDeletePfbbBrokenSupplement={onDeletePfbbBrokenSupplement}
+                  onSectionContextMenu={onSectionContextMenu}
+                  highlightsView={
+                    state.kind === "loaded" ? (
+                      <HighlightsView
+                        highlights={findHighlights(state.data)}
+                        describeLocation={(loc) =>
+                          describeHighlightLocation(loc, state.data)
                         }
-                        onMigrate={() => {
-                          void confirmMigrateOrphanPfbbMasters();
-                        }}
-                        onDismiss={dismissPfbbMigrationBanner}
-                        isMigrating={pfbbOrphanState.migrating}
+                        resolveSection={(loc) =>
+                          resolveHighlightSection(loc, state.data)
+                        }
+                        onJumpTo={(h) => jumpToHighlight(h)}
                       />
-                      {pfbbOrphanState.error ? (
-                        <div
-                          className="pfbb-migration-banner__error"
-                          role="alert"
-                        >
-                          {pfbbOrphanState.error}
-                        </div>
-                      ) : null}
-                    </>
-                  ) : null}
-                  <MainPane
-                    data={dataForMainPane ?? state.data}
-                    target={activeTab(tabs).target}
-                    onFillFromStandard={(wsId) => setFillFromStandardWsId(wsId)}
-                    fillFromStandardEligible={fillFromStandardEligible}
-                    onFillWorkSpec={workSpecFill.fill}
-                    tocFilter={activeTabUi.filter}
-                    onTocFilterChange={(q) => patchActiveTabUi({ filter: q })}
-                    tocCollapsedNodeIds={activeTabUi.collapsedNodeIds}
-                    onTocCollapsedNodeIdsChange={(next) =>
-                      patchActiveTabUi({ collapsedNodeIds: next })
-                    }
-                    refSubTab={activeTabUi.refSubTab}
-                    onRefSubTabChange={(t) =>
-                      patchActiveTabUi({ refSubTab: t })
-                    }
-                    refPanelCollapsed={activeTabUi.refPanelCollapsed}
-                    onToggleRefPanelCollapsed={toggleRefPanelCollapsed}
-                    compactView={compactView}
-                    layoutMode={layoutMode}
-                    editedBodyFor={editedBodyFor}
-                    onEditBody={onEditBody}
-                    pfbbSupplementFor={pfbbSupplementFor}
-                    onPfbbSupplementBodyChange={onPfbbSupplementBodyChange}
-                    editedCpTitleFor={editedCpTitleFor}
-                    onEditCpTitle={onEditCpTitle}
-                    editedCpHeaderFor={editedCpHeaderFor}
-                    onEditCpHeader={onEditCpHeader}
-                    editedCpRowCellFor={editedCpRowCellFor}
-                    onEditCpRowCell={onEditCpRowCell}
-                    onRequestAddRow={handleRequestAddRow}
-                    onRequestAddHeader={handleRequestAddHeader}
-                    onRequestDeleteRow={handleRequestDeleteRow}
-                    effectiveContractCodeFor={(id, orig) =>
-                      getEffectiveContractCode(edits, id, orig)
-                    }
-                    effectiveContractNameFor={(id, orig) =>
-                      getEffectiveContractName(edits, id, orig)
-                    }
-                    isContractEditedFor={(id) => isContractEdited(edits, id)}
-                    // Phase 8 round 2 — Reader mode: every edit-trigger
-                    // handler below is replaced with a no-op (or
-                    // undefined for optional props) so the modal-opening
-                    // flows can't fire. Buttons + menu items are still
-                    // clickable; the user gets the banner cue to explain
-                    // why nothing happens. View actions (open
-                    // attachment, show global, select) stay live.
-                    onRequestNewContract={
-                      readerMode ? () => {} : handleRequestNewContract
-                    }
-                    onSeedDefaultContracts={
-                      readerMode ? () => {} : handleSeedDefaultContracts
-                    }
-                    onRequestEditContract={
-                      readerMode ? () => {} : handleRequestEditContract
-                    }
-                    onRequestDeleteContract={
-                      readerMode ? () => {} : handleRequestDeleteContract
-                    }
-                    effectiveProjectField={(field, orig) =>
-                      getEffectiveProjectField(edits, field, orig)
-                    }
-                    referencelistDatesFor={referencelistDatesFor}
-                    isProjectEdited={isProjectEdited(edits)}
-                    onRequestEditProject={
-                      readerMode ? undefined : handleRequestEditProject
-                    }
-                    selection={activeTab(tabs).target}
-                    onSelect={openTarget}
-                    onDuplicateBdb={
-                      readerMode ? undefined : handleRequestDuplicateBdb
-                    }
-                    onCreatePfbbChild={
-                      readerMode ? undefined : handleRequestCreatePfbbChild
-                    }
-                    onNewControlPlan={
-                      readerMode ? undefined : handleRequestNewControlPlan
-                    }
-                    onDeleteControlPlan={
-                      readerMode ? undefined : handleRequestDeleteControlPlan
-                    }
-                    onMoveControlPlan={
-                      readerMode ? undefined : handleRequestMoveControlPlan
-                    }
-                    onMoveWorkSpecToContract={
-                      readerMode ? undefined : handleRequestMoveWorkSpec
-                    }
-                    onDeleteWorkSpec={
-                      readerMode ? undefined : handleRequestDeleteWorkSpec
-                    }
-                    onDeleteBdb={
-                      readerMode ? undefined : handleRequestDeleteBdb
-                    }
-                    onRequestEditWorkSpec={
-                      readerMode ? undefined : handleRequestEditWorkSpec
-                    }
-                    onRequestEditBdb={
-                      readerMode ? undefined : handleRequestEditBdb
-                    }
-                    onManageAttachments={
-                      readerMode ? undefined : handleRequestManageAttachments
-                    }
-                    onShowGlobalAttachments={handleShowGlobalAttachments}
-                    onRequestOpenAttachment={(id) =>
-                      void handleRequestOpenAttachment(id)
-                    }
-                    onRequestRenameAttachment={
-                      readerMode ? undefined : handleRequestRenameAttachment
-                    }
-                    onRequestDeleteAttachment={
-                      readerMode ? undefined : handleRequestDeleteAttachment
-                    }
-                    onRequestMoveAttachment={
-                      readerMode ? undefined : handleRequestMoveAttachment
-                    }
-                    onRequestEditCp={
-                      readerMode ? undefined : handleRequestEditCp
-                    }
-                    effectiveWorkSpecContractFor={(wid, orig) =>
-                      getEffectiveWorkSpecContract(edits, wid, orig)
-                    }
-                    isContractPendingDelete={(id) =>
-                      isPendingDelete(edits, "contract", id)
-                    }
-                    isVirtualWorkSpec={(id) => {
-                      const ws = findWorkSpecById(state.data, id);
-                      return ws != null && isVirtualWorkSpecInfo(ws);
-                    }}
-                    isWorkSpecPendingDelete={(id) => {
-                      if (isPendingDelete(edits, "workSpec", id)) return true;
-                      const ws = findWorkSpecById(state.data, id);
-                      if (!ws) return false;
-                      const effContract = getEffectiveWorkSpecContract(
-                        edits,
-                        ws.id,
-                        ws.contractId,
-                      );
-                      return (
-                        effContract !== null &&
-                        isPendingDelete(edits, "contract", effContract)
-                      );
-                    }}
-                    isBdbPendingDelete={(id) => {
-                      if (isPendingDelete(edits, "bdb", id)) return true;
-                      const b = findBdbById(state.data, id);
-                      if (!b || b.workSpecId == null) return false;
-                      if (isPendingDelete(edits, "workSpec", b.workSpecId))
-                        return true;
-                      const ws = state.data.workSpecs.find(
-                        (w) => w.id === b.workSpecId,
-                      );
-                      if (!ws) return false;
-                      const effContract = getEffectiveWorkSpecContract(
-                        edits,
-                        ws.id,
-                        ws.contractId,
-                      );
-                      return (
-                        effContract !== null &&
-                        isPendingDelete(edits, "contract", effContract)
-                      );
-                    }}
-                    isControlPlanPendingDelete={(cpId) => {
-                      if (isPendingDelete(edits, "controlPlan", cpId))
-                        return true;
-                      const parent = state.data.bdbs.find((b) =>
-                        b.controlPlanIds.includes(cpId),
-                      );
-                      if (!parent) return false;
-                      return bdbDeleteIncludesCps(edits, parent.id);
-                    }}
-                    onRestoreContract={(id) =>
-                      handleRestoreDelete("contract", id)
-                    }
-                    onRestoreWorkSpec={(id) =>
-                      handleRestoreDelete("workSpec", id)
-                    }
-                    onRestoreBdb={(id) => handleRestoreDelete("bdb", id)}
-                    onRestoreControlPlan={(id) =>
-                      handleRestoreDelete("controlPlan", id)
-                    }
-                    isPendingDelete={activeTabPendingDelete !== null}
-                    pendingDeleteRestoreLabel={activeTabPendingDelete?.label}
-                    onRestorePendingDelete={activeTabPendingDelete?.restore}
-                    onOpenExport={exportController.open}
-                    onDeletePfbbBrokenSupplement={onDeletePfbbBrokenSupplement}
-                    onSectionContextMenu={onSectionContextMenu}
-                    highlightsView={
-                      state.kind === "loaded" ? (
-                        <HighlightsView
-                          highlights={findHighlights(state.data)}
-                          describeLocation={(loc) =>
-                            describeHighlightLocation(loc, state.data)
-                          }
-                          resolveSection={(loc) =>
-                            resolveHighlightSection(loc, state.data)
-                          }
-                          onJumpTo={(h) => jumpToHighlight(h)}
-                        />
-                      ) : null
-                    }
-                    revisionsView={null}
-                    referenceFile={referenceFile}
-                    versionRevisions={versionRevisions}
-                  />
-                </main>
-              </>
-            )}
-          </div>
+                    ) : null
+                  }
+                  revisionsView={null}
+                  referenceFile={referenceFile}
+                  versionRevisions={versionRevisions}
+                />
+              </main>
+            </>
+          )}
+        </div>
 
-          {isDraggingOver && (
-            <div className="drop-overlay" aria-hidden="true">
-              <div className="drop-overlay__panel">
-                <div className="drop-overlay__icon">↓</div>
-                <div className="drop-overlay__message">
-                  {t("drop.overlay.message")}
-                </div>
-                <div className="drop-overlay__hint">
-                  {t("drop.overlay.hint")}
-                </div>
+        {isDraggingOver && (
+          <div className="drop-overlay" aria-hidden="true">
+            <div className="drop-overlay__panel">
+              <div className="drop-overlay__icon">↓</div>
+              <div className="drop-overlay__message">
+                {t("drop.overlay.message")}
+              </div>
+              <div className="drop-overlay__hint">{t("drop.overlay.hint")}</div>
+            </div>
+          </div>
+        )}
+
+        {pendingDrop && (
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="confirm-drop-title"
+          >
+            <div className="modal">
+              <h2 id="confirm-drop-title" className="modal__title">
+                {t("drop.confirm.title")}
+              </h2>
+              <p className="modal__body">
+                {t("drop.confirm.body", { name: pendingDrop.name })}
+              </p>
+              <div className="modal__actions">
+                <button
+                  type="button"
+                  className="modal__button"
+                  onClick={cancelPendingDrop}
+                >
+                  {t("common.cancel")}
+                </button>
+                <button
+                  type="button"
+                  className="modal__button modal__button--primary"
+                  onClick={confirmPendingDrop}
+                  autoFocus
+                >
+                  {t("common.open")}
+                </button>
               </div>
             </div>
-          )}
+          </div>
+        )}
 
-          {pendingDrop && (
-            <div
-              className="modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="confirm-drop-title"
+        {exportController.modalElement}
+
+        {/* Slice 10G — section hierarchy UI. Owns its own state + the
+         * 4 modals (Add subsection / Add sibling at end / Rename /
+         * Delete cascade with PFBB warning). App.tsx forwards the
+         * TOC right-click via the ref. */}
+        {state.kind === "loaded" && (
+          <SectionMenuController
+            ref={sectionMenuRef}
+            data={state.data}
+            compactView={compactView}
+            setCompactView={setCompactView}
+            setEdits={setEdits}
+          />
+        )}
+
+        {pendingConflict && state.kind === "loaded" && (
+          <ConflictModal
+            filename={basename(state.data.path)}
+            onCancel={() => setPendingConflict(null)}
+            onReload={() => {
+              // Reload in place — keep tabs / scroll, just like the
+              // File-menu reload. reloadFromDisk also clears the
+              // conflict flag; we close the modal up-front too.
+              setPendingConflict(null);
+              void reloadFromDisk();
+            }}
+            onOverwrite={() => {
+              setPendingConflict(null);
+              void save({ force: true });
+            }}
+            onMerge={reloadMerge.canMerge ? handleMergeFromConflict : undefined}
+          />
+        )}
+
+        {/* RELOAD-3 — discard-confirm before reloading from disk. Only
+          shown when the editor has unsaved edits; a clean reload
+          skips straight through. */}
+        {reloadConfirmOpen && state.kind === "loaded" && (
+          <ReloadConfirmModal
+            onCancel={cancelReload}
+            onConfirm={confirmReload}
+            onMerge={reloadMerge.canMerge ? handleMergeFromReload : undefined}
+          />
+        )}
+
+        {/* Task 1 / M1 — the file we opened was in a pre-01.00.03
+          format and has been upgraded in memory. Must be clicked away:
+          it tells the user their document changed, that saving writes a
+          new file, and (for 01.00.00) what did not survive. */}
+        {schemaUpgradeNotice && (
+          <SchemaUpgradeModal
+            info={schemaUpgradeNotice}
+            onClose={() => setSchemaUpgradeNotice(null)}
+          />
+        )}
+
+        {/* RELOAD-Merge — the 3-way merge dialog. */}
+        {reloadMerge.mergeDialog && (
+          <ReloadMergeModal
+            autoApplied={reloadMerge.mergeDialog.autoApplied}
+            conflicts={reloadMerge.mergeDialog.conflicts}
+            diskDelta={reloadMerge.mergeDialog.diskDelta}
+            onCancel={reloadMerge.cancelMerge}
+            onApply={reloadMerge.confirmMerge}
+          />
+        )}
+
+        {saveError && (
+          <div className="drop-error" role="alert">
+            <span className="drop-error__message">
+              {t("save.error.prefix", { message: saveError })}
+            </span>
+            <button
+              type="button"
+              className="drop-error__dismiss"
+              onClick={() => setSaveError(null)}
+              aria-label={t("common.dismissError")}
             >
-              <div className="modal">
-                <h2 id="confirm-drop-title" className="modal__title">
-                  {t("drop.confirm.title")}
-                </h2>
-                <p className="modal__body">
-                  {t("drop.confirm.body", { name: pendingDrop.name })}
-                </p>
+              ×
+            </button>
+          </div>
+        )}
+
+        {duplicateBdbDialog && state.kind === "loaded" && (
+          <div
+            className="modal-backdrop"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="duplicate-bdb-title"
+          >
+            <div className="modal">
+              <h2 id="duplicate-bdb-title" className="modal__title">
+                {t("modal.duplicateBdb.title")}
+              </h2>
+              <p className="modal__body">
+                {t("modal.duplicateBdb.body", {
+                  name: duplicateBdbDialog.bdb.name,
+                })}
+              </p>
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void confirmDuplicateBdb();
+                }}
+              >
+                <label className="modal__field">
+                  <span className="modal__field-label">
+                    {t("modal.duplicateBdb.nameLabel")}
+                  </span>
+                  <input
+                    type="text"
+                    className="modal__input"
+                    value={duplicateBdbDialog.name}
+                    onChange={(e) =>
+                      duplicateBdbController.setName(e.target.value)
+                    }
+                    autoFocus
+                    // Select all so the user can just type to replace.
+                    onFocus={(e) => e.currentTarget.select()}
+                    disabled={duplicateBdbDialog.saving}
+                    required
+                  />
+                </label>
+                <label className="modal__field modal__field--checkbox">
+                  <input
+                    type="checkbox"
+                    checked={duplicateBdbDialog.includeControlPlans}
+                    onChange={(e) =>
+                      duplicateBdbController.setIncludeControlPlans(
+                        e.target.checked,
+                      )
+                    }
+                    disabled={duplicateBdbDialog.saving}
+                  />
+                  <span className="modal__field-label">
+                    {t("modal.duplicateBdb.includeCps.label")}
+                  </span>
+                </label>
+                {duplicateBdbDialog.error && (
+                  <div className="modal__error" role="alert" aria-live="polite">
+                    {duplicateBdbDialog.error.kind === "dirty" &&
+                      t("errors.dirty.full")}
+                    {duplicateBdbDialog.error.kind === "conflict" &&
+                      t("errors.conflict.full")}
+                    {duplicateBdbDialog.error.kind === "missing" &&
+                      t("modal.duplicateBdb.error.missing")}
+                    {duplicateBdbDialog.error.kind === "other" &&
+                      t("modal.duplicateBdb.error.other", {
+                        message: duplicateBdbDialog.error.message,
+                      })}
+                  </div>
+                )}
                 <div className="modal__actions">
                   <button
                     type="button"
                     className="modal__button"
-                    onClick={cancelPendingDrop}
+                    onClick={cancelDuplicateBdb}
+                    disabled={duplicateBdbDialog.saving}
                   >
                     {t("common.cancel")}
                   </button>
                   <button
-                    type="button"
+                    type="submit"
                     className="modal__button modal__button--primary"
-                    onClick={confirmPendingDrop}
-                    autoFocus
+                    disabled={
+                      duplicateBdbDialog.saving ||
+                      duplicateBdbDialog.name.trim().length === 0 ||
+                      duplicateBdbDialog.error?.kind === "dirty" ||
+                      duplicateBdbDialog.error?.kind === "missing"
+                    }
                   >
-                    {t("common.open")}
+                    {duplicateBdbDialog.saving
+                      ? t("modal.duplicateBdb.confirmingButton")
+                      : t("modal.duplicateBdb.confirmButton")}
                   </button>
                 </div>
-              </div>
+              </form>
             </div>
-          )}
+          </div>
+        )}
 
-          {exportController.modalElement}
+        {createPfbbChildDialog &&
+          state.kind === "loaded" &&
+          (() => {
+            /*
+             * Slice 10H.5 — Create PFBB child modal.
+             *
+             * UX: two dependent dropdowns (contract → work area) + a name
+             * field. "Contract" is derived entirely from the selected work
+             * area; we keep the user in control by showing work areas
+             * grouped under their contracts in one select, rather than
+             * forcing two picks when the contract is just a grouping.
+             *
+             * Exclusions:
+             *   - the master's own work-spec (a child in the same ws would
+             *     collide with the master in "siblings under one work area");
+             *   - work-specs pending delete (won't exist after save).
+             */
+            const masterWsId = createPfbbChildDialog.master.workSpecId;
+            // Build (contract label, work-specs[]) tuples, sorted the same
+            // way as the Contracts card — code then name, Danish collator.
+            const workSpecsByContract = new Map<
+              number | null,
+              WorkSpecInfo[]
+            >();
+            for (const ws of state.data.workSpecs) {
+              if (ws.id === masterWsId) continue;
+              if (isPendingDelete(edits, "workSpec", ws.id)) continue;
+              const effContract = getEffectiveWorkSpecContract(
+                edits,
+                ws.id,
+                ws.contractId,
+              );
+              const list = workSpecsByContract.get(effContract) ?? [];
+              list.push(ws);
+              workSpecsByContract.set(effContract, list);
+            }
+            // Sort each list by work-area code+name.
+            for (const list of workSpecsByContract.values()) {
+              list.sort((a, b) =>
+                compareCodeThenName(
+                  a.workAreaCode,
+                  a.workAreaName,
+                  b.workAreaCode,
+                  b.workAreaName,
+                ),
+              );
+            }
+            // Contracts sorted the same way; "[No contract]" group last.
+            const contractOrder = [...state.data.contracts]
+              .filter((c) => !isPendingDelete(edits, "contract", c.id))
+              .sort((a, b) =>
+                compareCodeThenName(
+                  a.contractCode,
+                  a.contractName,
+                  b.contractCode,
+                  b.contractName,
+                ),
+              );
 
-          {/* Slice 10G — section hierarchy UI. Owns its own state + the
-           * 4 modals (Add subsection / Add sibling at end / Rename /
-           * Delete cascade with PFBB warning). App.tsx forwards the
-           * TOC right-click via the ref. */}
-          {state.kind === "loaded" && (
-            <SectionMenuController
-              ref={sectionMenuRef}
-              data={state.data}
-              compactView={compactView}
-              setCompactView={setCompactView}
-              setEdits={setEdits}
-            />
-          )}
-
-          {pendingConflict && state.kind === "loaded" && (
-            <ConflictModal
-              filename={basename(state.data.path)}
-              onCancel={() => setPendingConflict(null)}
-              onReload={() => {
-                // Reload in place — keep tabs / scroll, just like the
-                // File-menu reload. reloadFromDisk also clears the
-                // conflict flag; we close the modal up-front too.
-                setPendingConflict(null);
-                void reloadFromDisk();
-              }}
-              onOverwrite={() => {
-                setPendingConflict(null);
-                void save({ force: true });
-              }}
-              onMerge={
-                reloadMerge.canMerge ? handleMergeFromConflict : undefined
-              }
-            />
-          )}
-
-          {/* RELOAD-3 — discard-confirm before reloading from disk. Only
-          shown when the editor has unsaved edits; a clean reload
-          skips straight through. */}
-          {reloadConfirmOpen && state.kind === "loaded" && (
-            <ReloadConfirmModal
-              onCancel={cancelReload}
-              onConfirm={confirmReload}
-              onMerge={reloadMerge.canMerge ? handleMergeFromReload : undefined}
-            />
-          )}
-
-          {/* Task 1 / M1 — the file we opened was in a pre-01.00.03
-          format and has been upgraded in memory. Must be clicked away:
-          it tells the user their document changed, that saving writes a
-          new file, and (for 01.00.00) what did not survive. */}
-          {schemaUpgradeNotice && (
-            <SchemaUpgradeModal
-              info={schemaUpgradeNotice}
-              onClose={() => setSchemaUpgradeNotice(null)}
-            />
-          )}
-
-          {/* RELOAD-Merge — the 3-way merge dialog. */}
-          {reloadMerge.mergeDialog && (
-            <ReloadMergeModal
-              autoApplied={reloadMerge.mergeDialog.autoApplied}
-              conflicts={reloadMerge.mergeDialog.conflicts}
-              diskDelta={reloadMerge.mergeDialog.diskDelta}
-              onCancel={reloadMerge.cancelMerge}
-              onApply={reloadMerge.confirmMerge}
-            />
-          )}
-
-          {saveError && (
-            <div className="drop-error" role="alert">
-              <span className="drop-error__message">
-                {t("save.error.prefix", { message: saveError })}
-              </span>
-              <button
-                type="button"
-                className="drop-error__dismiss"
-                onClick={() => setSaveError(null)}
-                aria-label={t("common.dismissError")}
+            return (
+              <div
+                className="modal-backdrop"
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby="create-pfbb-child-title"
               >
-                ×
-              </button>
-            </div>
-          )}
-
-          {duplicateBdbDialog && state.kind === "loaded" && (
-            <div
-              className="modal-backdrop"
-              role="dialog"
-              aria-modal="true"
-              aria-labelledby="duplicate-bdb-title"
-            >
-              <div className="modal">
-                <h2 id="duplicate-bdb-title" className="modal__title">
-                  {t("modal.duplicateBdb.title")}
-                </h2>
-                <p className="modal__body">
-                  {t("modal.duplicateBdb.body", {
-                    name: duplicateBdbDialog.bdb.name,
-                  })}
-                </p>
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void confirmDuplicateBdb();
-                  }}
-                >
-                  <label className="modal__field">
-                    <span className="modal__field-label">
-                      {t("modal.duplicateBdb.nameLabel")}
-                    </span>
-                    <input
-                      type="text"
-                      className="modal__input"
-                      value={duplicateBdbDialog.name}
-                      onChange={(e) =>
-                        duplicateBdbController.setName(e.target.value)
-                      }
-                      autoFocus
-                      // Select all so the user can just type to replace.
-                      onFocus={(e) => e.currentTarget.select()}
-                      disabled={duplicateBdbDialog.saving}
-                      required
-                    />
-                  </label>
-                  <label className="modal__field modal__field--checkbox">
-                    <input
-                      type="checkbox"
-                      checked={duplicateBdbDialog.includeControlPlans}
-                      onChange={(e) =>
-                        duplicateBdbController.setIncludeControlPlans(
-                          e.target.checked,
-                        )
-                      }
-                      disabled={duplicateBdbDialog.saving}
-                    />
-                    <span className="modal__field-label">
-                      {t("modal.duplicateBdb.includeCps.label")}
-                    </span>
-                  </label>
-                  {duplicateBdbDialog.error && (
-                    <div
-                      className="modal__error"
-                      role="alert"
-                      aria-live="polite"
-                    >
-                      {duplicateBdbDialog.error.kind === "dirty" &&
-                        t("errors.dirty.full")}
-                      {duplicateBdbDialog.error.kind === "conflict" &&
-                        t("errors.conflict.full")}
-                      {duplicateBdbDialog.error.kind === "missing" &&
-                        t("modal.duplicateBdb.error.missing")}
-                      {duplicateBdbDialog.error.kind === "other" &&
-                        t("modal.duplicateBdb.error.other", {
-                          message: duplicateBdbDialog.error.message,
+                <div className="modal">
+                  <h2 id="create-pfbb-child-title" className="modal__title">
+                    {t("modal.createPfbbChild.title")}
+                  </h2>
+                  <p className="modal__body">
+                    {t("modal.createPfbbChild.body", {
+                      name: createPfbbChildDialog.master.name,
+                    })}
+                  </p>
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void confirmCreatePfbbChild();
+                    }}
+                  >
+                    <label className="modal__field">
+                      <span className="modal__field-label">
+                        {t("modal.createPfbbChild.targetLabel")}
+                      </span>
+                      <select
+                        className="modal__input"
+                        value={createPfbbChildDialog.targetWorkSpecId ?? ""}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          createPfbbChildController.setTargetWorkSpecId(
+                            v === "" ? null : Number(v),
+                          );
+                        }}
+                        disabled={createPfbbChildDialog.saving}
+                        required
+                      >
+                        <option value="" disabled>
+                          {t("modal.createPfbbChild.targetPlaceholder")}
+                        </option>
+                        {contractOrder.map((c) => {
+                          const list = workSpecsByContract.get(c.id) ?? [];
+                          if (list.length === 0) return null;
+                          const label =
+                            (c.contractCode ? c.contractCode + " - " : "") +
+                            (c.contractName ??
+                              t("modal.createPfbbChild.unnamedContract"));
+                          return (
+                            <optgroup key={c.id} label={label}>
+                              {list.map((ws) => (
+                                <option key={ws.id} value={ws.id}>
+                                  {(ws.workAreaCode
+                                    ? ws.workAreaCode + " - "
+                                    : "") + ws.workAreaName}
+                                </option>
+                              ))}
+                            </optgroup>
+                          );
                         })}
-                    </div>
-                  )}
-                  <div className="modal__actions">
-                    <button
-                      type="button"
-                      className="modal__button"
-                      onClick={cancelDuplicateBdb}
-                      disabled={duplicateBdbDialog.saving}
-                    >
-                      {t("common.cancel")}
-                    </button>
-                    <button
-                      type="submit"
-                      className="modal__button modal__button--primary"
-                      disabled={
-                        duplicateBdbDialog.saving ||
-                        duplicateBdbDialog.name.trim().length === 0 ||
-                        duplicateBdbDialog.error?.kind === "dirty" ||
-                        duplicateBdbDialog.error?.kind === "missing"
-                      }
-                    >
-                      {duplicateBdbDialog.saving
-                        ? t("modal.duplicateBdb.confirmingButton")
-                        : t("modal.duplicateBdb.confirmButton")}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {createPfbbChildDialog &&
-            state.kind === "loaded" &&
-            (() => {
-              /*
-               * Slice 10H.5 — Create PFBB child modal.
-               *
-               * UX: two dependent dropdowns (contract → work area) + a name
-               * field. "Contract" is derived entirely from the selected work
-               * area; we keep the user in control by showing work areas
-               * grouped under their contracts in one select, rather than
-               * forcing two picks when the contract is just a grouping.
-               *
-               * Exclusions:
-               *   - the master's own work-spec (a child in the same ws would
-               *     collide with the master in "siblings under one work area");
-               *   - work-specs pending delete (won't exist after save).
-               */
-              const masterWsId = createPfbbChildDialog.master.workSpecId;
-              // Build (contract label, work-specs[]) tuples, sorted the same
-              // way as the Contracts card — code then name, Danish collator.
-              const workSpecsByContract = new Map<
-                number | null,
-                WorkSpecInfo[]
-              >();
-              for (const ws of state.data.workSpecs) {
-                if (ws.id === masterWsId) continue;
-                if (isPendingDelete(edits, "workSpec", ws.id)) continue;
-                const effContract = getEffectiveWorkSpecContract(
-                  edits,
-                  ws.id,
-                  ws.contractId,
-                );
-                const list = workSpecsByContract.get(effContract) ?? [];
-                list.push(ws);
-                workSpecsByContract.set(effContract, list);
-              }
-              // Sort each list by work-area code+name.
-              for (const list of workSpecsByContract.values()) {
-                list.sort((a, b) =>
-                  compareCodeThenName(
-                    a.workAreaCode,
-                    a.workAreaName,
-                    b.workAreaCode,
-                    b.workAreaName,
-                  ),
-                );
-              }
-              // Contracts sorted the same way; "[No contract]" group last.
-              const contractOrder = [...state.data.contracts]
-                .filter((c) => !isPendingDelete(edits, "contract", c.id))
-                .sort((a, b) =>
-                  compareCodeThenName(
-                    a.contractCode,
-                    a.contractName,
-                    b.contractCode,
-                    b.contractName,
-                  ),
-                );
-
-              return (
-                <div
-                  className="modal-backdrop"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-labelledby="create-pfbb-child-title"
-                >
-                  <div className="modal">
-                    <h2 id="create-pfbb-child-title" className="modal__title">
-                      {t("modal.createPfbbChild.title")}
-                    </h2>
-                    <p className="modal__body">
-                      {t("modal.createPfbbChild.body", {
-                        name: createPfbbChildDialog.master.name,
-                      })}
-                    </p>
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void confirmCreatePfbbChild();
-                      }}
-                    >
-                      <label className="modal__field">
-                        <span className="modal__field-label">
-                          {t("modal.createPfbbChild.targetLabel")}
-                        </span>
-                        <select
-                          className="modal__input"
-                          value={createPfbbChildDialog.targetWorkSpecId ?? ""}
-                          onChange={(e) => {
-                            const v = e.target.value;
-                            createPfbbChildController.setTargetWorkSpecId(
-                              v === "" ? null : Number(v),
-                            );
-                          }}
-                          disabled={createPfbbChildDialog.saving}
-                          required
-                        >
-                          <option value="" disabled>
-                            {t("modal.createPfbbChild.targetPlaceholder")}
-                          </option>
-                          {contractOrder.map((c) => {
-                            const list = workSpecsByContract.get(c.id) ?? [];
-                            if (list.length === 0) return null;
-                            const label =
-                              (c.contractCode ? c.contractCode + " - " : "") +
-                              (c.contractName ??
-                                t("modal.createPfbbChild.unnamedContract"));
-                            return (
-                              <optgroup key={c.id} label={label}>
-                                {list.map((ws) => (
-                                  <option key={ws.id} value={ws.id}>
-                                    {(ws.workAreaCode
-                                      ? ws.workAreaCode + " - "
-                                      : "") + ws.workAreaName}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            );
+                        {(() => {
+                          const list = workSpecsByContract.get(null) ?? [];
+                          if (list.length === 0) return null;
+                          return (
+                            <optgroup
+                              label={t("modal.createPfbbChild.noContractGroup")}
+                            >
+                              {list.map((ws) => (
+                                <option key={ws.id} value={ws.id}>
+                                  {(ws.workAreaCode
+                                    ? ws.workAreaCode + " - "
+                                    : "") + ws.workAreaName}
+                                </option>
+                              ))}
+                            </optgroup>
+                          );
+                        })()}
+                      </select>
+                    </label>
+                    <label className="modal__field">
+                      <span className="modal__field-label">
+                        {t("modal.createPfbbChild.nameLabel")}
+                      </span>
+                      <input
+                        type="text"
+                        className="modal__input"
+                        value={createPfbbChildDialog.name}
+                        onChange={(e) =>
+                          createPfbbChildController.setName(e.target.value)
+                        }
+                        onFocus={(e) => e.currentTarget.select()}
+                        disabled={createPfbbChildDialog.saving}
+                        required
+                      />
+                    </label>
+                    {createPfbbChildDialog.error && (
+                      <div
+                        className="modal__error"
+                        role="alert"
+                        aria-live="polite"
+                      >
+                        {createPfbbChildDialog.error.kind === "dirty" &&
+                          t("errors.dirty.full")}
+                        {createPfbbChildDialog.error.kind === "conflict" &&
+                          t("errors.conflict.full")}
+                        {createPfbbChildDialog.error.kind === "missing" &&
+                          t("modal.createPfbbChild.error.missing")}
+                        {createPfbbChildDialog.error.kind === "other" &&
+                          t("modal.createPfbbChild.error.other", {
+                            message: createPfbbChildDialog.error.message,
                           })}
-                          {(() => {
-                            const list = workSpecsByContract.get(null) ?? [];
-                            if (list.length === 0) return null;
-                            return (
-                              <optgroup
-                                label={t(
-                                  "modal.createPfbbChild.noContractGroup",
-                                )}
-                              >
-                                {list.map((ws) => (
-                                  <option key={ws.id} value={ws.id}>
-                                    {(ws.workAreaCode
-                                      ? ws.workAreaCode + " - "
-                                      : "") + ws.workAreaName}
-                                  </option>
-                                ))}
-                              </optgroup>
-                            );
-                          })()}
-                        </select>
-                      </label>
-                      <label className="modal__field">
-                        <span className="modal__field-label">
-                          {t("modal.createPfbbChild.nameLabel")}
-                        </span>
-                        <input
-                          type="text"
-                          className="modal__input"
-                          value={createPfbbChildDialog.name}
-                          onChange={(e) =>
-                            createPfbbChildController.setName(e.target.value)
-                          }
-                          onFocus={(e) => e.currentTarget.select()}
-                          disabled={createPfbbChildDialog.saving}
-                          required
-                        />
-                      </label>
-                      {createPfbbChildDialog.error && (
-                        <div
-                          className="modal__error"
-                          role="alert"
-                          aria-live="polite"
-                        >
-                          {createPfbbChildDialog.error.kind === "dirty" &&
-                            t("errors.dirty.full")}
-                          {createPfbbChildDialog.error.kind === "conflict" &&
-                            t("errors.conflict.full")}
-                          {createPfbbChildDialog.error.kind === "missing" &&
-                            t("modal.createPfbbChild.error.missing")}
-                          {createPfbbChildDialog.error.kind === "other" &&
-                            t("modal.createPfbbChild.error.other", {
-                              message: createPfbbChildDialog.error.message,
-                            })}
-                        </div>
-                      )}
-                      <div className="modal__actions">
-                        <button
-                          type="button"
-                          className="modal__button"
-                          onClick={cancelCreatePfbbChild}
-                          disabled={createPfbbChildDialog.saving}
-                        >
-                          {t("common.cancel")}
-                        </button>
-                        <button
-                          type="submit"
-                          className="modal__button modal__button--primary"
-                          disabled={
-                            createPfbbChildDialog.saving ||
-                            createPfbbChildDialog.targetWorkSpecId == null ||
-                            createPfbbChildDialog.name.trim().length === 0 ||
-                            createPfbbChildDialog.error?.kind === "dirty" ||
-                            createPfbbChildDialog.error?.kind === "missing"
-                          }
-                        >
-                          {createPfbbChildDialog.saving
-                            ? t("modal.createPfbbChild.confirmingButton")
-                            : t("modal.createPfbbChild.confirmButton")}
-                        </button>
                       </div>
-                    </form>
-                  </div>
+                    )}
+                    <div className="modal__actions">
+                      <button
+                        type="button"
+                        className="modal__button"
+                        onClick={cancelCreatePfbbChild}
+                        disabled={createPfbbChildDialog.saving}
+                      >
+                        {t("common.cancel")}
+                      </button>
+                      <button
+                        type="submit"
+                        className="modal__button modal__button--primary"
+                        disabled={
+                          createPfbbChildDialog.saving ||
+                          createPfbbChildDialog.targetWorkSpecId == null ||
+                          createPfbbChildDialog.name.trim().length === 0 ||
+                          createPfbbChildDialog.error?.kind === "dirty" ||
+                          createPfbbChildDialog.error?.kind === "missing"
+                        }
+                      >
+                        {createPfbbChildDialog.saving
+                          ? t("modal.createPfbbChild.confirmingButton")
+                          : t("modal.createPfbbChild.confirmButton")}
+                      </button>
+                    </div>
+                  </form>
                 </div>
-              );
-            })()}
+              </div>
+            );
+          })()}
 
-          {newCpDialog && state.kind === "loaded" && (
-            <NewCpModal
-              dialog={newCpDialog}
-              allControlPlans={state.data.controlPlans}
-              onCancel={cancelNewCp}
-              onConfirm={() => void confirmNewCp()}
-              onChangeTitle={(title) => newCpController.setTitle(title)}
-              onChangeSlot={(slot) => newCpController.setSlot(slot)}
-              onChangeMode={(mode) => newCpController.setMode(mode)}
-              onChangeSource={(sourceCpId) =>
-                newCpController.setSource(sourceCpId)
-              }
-            />
-          )}
+        {newCpDialog && state.kind === "loaded" && (
+          <NewCpModal
+            dialog={newCpDialog}
+            allControlPlans={state.data.controlPlans}
+            onCancel={cancelNewCp}
+            onConfirm={() => void confirmNewCp()}
+            onChangeTitle={(title) => newCpController.setTitle(title)}
+            onChangeSlot={(slot) => newCpController.setSlot(slot)}
+            onChangeMode={(mode) => newCpController.setMode(mode)}
+            onChangeSource={(sourceCpId) =>
+              newCpController.setSource(sourceCpId)
+            }
+          />
+        )}
 
-          {deleteCpDialog && state.kind === "loaded" && (
-            <DeleteCpModal
-              dialog={deleteCpDialog}
-              onCancel={cancelDeleteCp}
-              onConfirm={confirmDeleteCp}
-            />
-          )}
+        {deleteCpDialog && state.kind === "loaded" && (
+          <DeleteCpModal
+            dialog={deleteCpDialog}
+            onCancel={cancelDeleteCp}
+            onConfirm={confirmDeleteCp}
+          />
+        )}
 
-          {deleteWorkSpecDialog && state.kind === "loaded" && (
-            <DeleteTargetModal
-              kind="workArea"
-              label={
-                deleteWorkSpecDialog.workSpec.workAreaCode
-                  ? `${deleteWorkSpecDialog.workSpec.workAreaCode} — ${deleteWorkSpecDialog.workSpec.workAreaName}`
-                  : deleteWorkSpecDialog.workSpec.workAreaName
-              }
-              impact={deleteWorkSpecDialog.impact}
-              saving={deleteWorkSpecDialog.saving}
-              error={deleteWorkSpecDialog.error}
-              onCancel={cancelDeleteWorkSpec}
-              onConfirm={() => void confirmDeleteWorkSpec()}
-            />
-          )}
+        {deleteWorkSpecDialog && state.kind === "loaded" && (
+          <DeleteTargetModal
+            kind="workArea"
+            label={
+              deleteWorkSpecDialog.workSpec.workAreaCode
+                ? `${deleteWorkSpecDialog.workSpec.workAreaCode} — ${deleteWorkSpecDialog.workSpec.workAreaName}`
+                : deleteWorkSpecDialog.workSpec.workAreaName
+            }
+            impact={deleteWorkSpecDialog.impact}
+            saving={deleteWorkSpecDialog.saving}
+            error={deleteWorkSpecDialog.error}
+            onCancel={cancelDeleteWorkSpec}
+            onConfirm={() => void confirmDeleteWorkSpec()}
+          />
+        )}
 
-          {deleteBdbDialog && state.kind === "loaded" && (
-            <DeleteTargetModal
-              kind="bdb"
-              label={deleteBdbDialog.bdb.name || "(untitled)"}
-              impact={deleteBdbDialog.impact}
-              saving={deleteBdbDialog.saving}
-              error={deleteBdbDialog.error}
-              pfbbChildCount={deleteBdbDialog.pfbbChildCount}
-              deleteControlPlans={deleteBdbDialog.deleteControlPlans}
-              onToggleDeleteControlPlans={
-                deleteBdbController.setDeleteControlPlans
-              }
-              onCancel={cancelDeleteBdb}
-              onConfirm={() => void confirmDeleteBdb()}
-            />
-          )}
+        {deleteBdbDialog && state.kind === "loaded" && (
+          <DeleteTargetModal
+            kind="bdb"
+            label={deleteBdbDialog.bdb.name || "(untitled)"}
+            impact={deleteBdbDialog.impact}
+            saving={deleteBdbDialog.saving}
+            error={deleteBdbDialog.error}
+            pfbbChildCount={deleteBdbDialog.pfbbChildCount}
+            deleteControlPlans={deleteBdbDialog.deleteControlPlans}
+            onToggleDeleteControlPlans={
+              deleteBdbController.setDeleteControlPlans
+            }
+            onCancel={cancelDeleteBdb}
+            onConfirm={() => void confirmDeleteBdb()}
+          />
+        )}
 
-          {deleteRowDialog && state.kind === "loaded" && (
-            <DeleteRowModal
-              dialog={deleteRowDialog}
-              onCancel={cancelDeleteRow}
-              onConfirm={() => void confirmDeleteRow()}
-            />
-          )}
+        {deleteRowDialog && state.kind === "loaded" && (
+          <DeleteRowModal
+            dialog={deleteRowDialog}
+            onCancel={cancelDeleteRow}
+            onConfirm={() => void confirmDeleteRow()}
+          />
+        )}
 
-          {newContractDialog && state.kind === "loaded" && (
-            <NewContractModal
-              dialog={newContractDialog}
-              onCancel={cancelNewContract}
-              onConfirm={() => void confirmNewContract()}
-              onChangeCode={(code) => newContractController.setCode(code)}
-              onChangeName={(name) => newContractController.setName(name)}
-            />
-          )}
+        {newContractDialog && state.kind === "loaded" && (
+          <NewContractModal
+            dialog={newContractDialog}
+            onCancel={cancelNewContract}
+            onConfirm={() => void confirmNewContract()}
+            onChangeCode={(code) => newContractController.setCode(code)}
+            onChangeName={(name) => newContractController.setName(name)}
+          />
+        )}
 
-          {editContractDialog && state.kind === "loaded" && (
-            <EditContractModal
-              dialog={editContractDialog}
-              onCancel={cancelEditContract}
-              onConfirm={confirmEditContract}
-              onChangeCode={(code) => editContractController.setCode(code)}
-              onChangeName={(name) => editContractController.setName(name)}
-            />
-          )}
+        {editContractDialog && state.kind === "loaded" && (
+          <EditContractModal
+            dialog={editContractDialog}
+            onCancel={cancelEditContract}
+            onConfirm={confirmEditContract}
+            onChangeCode={(code) => editContractController.setCode(code)}
+            onChangeName={(name) => editContractController.setName(name)}
+          />
+        )}
 
-          {editProjectDialog && state.kind === "loaded" && (
-            <EditProjectModal
-              dialog={editProjectDialog}
-              customData={effectiveCustomData}
-              onSetCustomData={onSetCustomData}
-              onDeleteCustomData={onDeleteCustomData}
-              onClearCustomDataPending={onClearCustomDataPending}
-              onCancel={cancelEditProject}
-              onConfirm={confirmEditProject}
-              onChangeName={(name) => editProjectController.patch({ name })}
-              onChangeProjectNumber={(projectNumber) =>
-                editProjectController.patch({ projectNumber })
-              }
-              onChangeBuilder={(builder) =>
-                editProjectController.patch({ builder })
-              }
-              onChangeMolioReferencelistDate={(molioReferencelistDate) =>
-                editProjectController.patch({ molioReferencelistDate })
-              }
-              onWriteDateIntoSpecs={confirmEditProjectAndWriteDate}
-            />
-          )}
+        {editProjectDialog && state.kind === "loaded" && (
+          <EditProjectModal
+            dialog={editProjectDialog}
+            customData={effectiveCustomData}
+            onSetCustomData={onSetCustomData}
+            onDeleteCustomData={onDeleteCustomData}
+            onClearCustomDataPending={onClearCustomDataPending}
+            onCancel={cancelEditProject}
+            onConfirm={confirmEditProject}
+            onChangeName={(name) => editProjectController.patch({ name })}
+            onChangeProjectNumber={(projectNumber) =>
+              editProjectController.patch({ projectNumber })
+            }
+            onChangeBuilder={(builder) =>
+              editProjectController.patch({ builder })
+            }
+            onChangeMolioReferencelistDate={(molioReferencelistDate) =>
+              editProjectController.patch({ molioReferencelistDate })
+            }
+            onWriteDateIntoSpecs={confirmEditProjectAndWriteDate}
+          />
+        )}
 
-          {referencelistCascade && (
-            <ReferencelistDateCascadeModal
-              newDate={referencelistCascade.newDate}
-              workAreaCount={
-                referencelistCascade.rows.filter((r) => r.kind === "workSpec")
-                  .length
-              }
-              bdbCount={
-                referencelistCascade.rows.filter((r) => r.kind === "bdb").length
-              }
-              onKeepTheirs={keepReferencelistCascade}
-              onUpdateAll={applyReferencelistCascade}
-            />
-          )}
+        {referencelistCascade && (
+          <ReferencelistDateCascadeModal
+            newDate={referencelistCascade.newDate}
+            workAreaCount={
+              referencelistCascade.rows.filter((r) => r.kind === "workSpec")
+                .length
+            }
+            bdbCount={
+              referencelistCascade.rows.filter((r) => r.kind === "bdb").length
+            }
+            onKeepTheirs={keepReferencelistCascade}
+            onUpdateAll={applyReferencelistCascade}
+          />
+        )}
 
-          {dateTextPlan && (
-            <ReferencelistDateTextModal
-              workAreaCount={
-                dateTextPlan.updates.filter((u) => u.kind === "workSpec").length
-              }
-              bdbCount={
-                dateTextPlan.updates.filter((u) => u.kind === "bdb").length
-              }
-              ambiguousNames={dateTextPlan.ambiguous.map((a) => a.name)}
-              unsafeNames={dateTextPlan.unsafe.map((a) => a.name)}
-              onSkip={() => setDateTextPlan(null)}
-              onUpdate={applyDateTextPlan}
-            />
-          )}
+        {dateTextPlan && (
+          <ReferencelistDateTextModal
+            workAreaCount={
+              dateTextPlan.updates.filter((u) => u.kind === "workSpec").length
+            }
+            bdbCount={
+              dateTextPlan.updates.filter((u) => u.kind === "bdb").length
+            }
+            ambiguousNames={dateTextPlan.ambiguous.map((a) => a.name)}
+            unsafeNames={dateTextPlan.unsafe.map((a) => a.name)}
+            onSkip={() => setDateTextPlan(null)}
+            onUpdate={applyDateTextPlan}
+          />
+        )}
 
-          {editWorkSpecDialog && state.kind === "loaded" && (
-            <EditWorkSpecModal
-              dialog={editWorkSpecDialog}
-              onCancel={cancelEditWorkSpec}
-              onConfirm={confirmEditWorkSpec}
-              onChangeField={(field, value) => {
-                if (field === "workAreaType") {
-                  const parsed = Number.parseInt(value, 10);
-                  if (Number.isFinite(parsed)) {
-                    editWorkSpecController.patch({ workAreaType: parsed });
-                  }
-                  return;
+        {editWorkSpecDialog && state.kind === "loaded" && (
+          <EditWorkSpecModal
+            dialog={editWorkSpecDialog}
+            onCancel={cancelEditWorkSpec}
+            onConfirm={confirmEditWorkSpec}
+            onChangeField={(field, value) => {
+              if (field === "workAreaType") {
+                const parsed = Number.parseInt(value, 10);
+                if (Number.isFinite(parsed)) {
+                  editWorkSpecController.patch({ workAreaType: parsed });
                 }
-                editWorkSpecController.patch({ [field]: value });
-              }}
-            />
-          )}
-
-          {editBdbDialog && state.kind === "loaded" && (
-            <EditBdbModal
-              dialog={editBdbDialog}
-              onCancel={cancelEditBdb}
-              onConfirm={confirmEditBdb}
-              onChangeField={(field, value) =>
-                editBdbController.patch({ [field]: value })
+                return;
               }
-              onToggleIsPfbb={(value) =>
-                editBdbController.patch({ isPfbb: value })
-              }
-            />
-          )}
+              editWorkSpecController.patch({ [field]: value });
+            }}
+          />
+        )}
 
-          {editCpDialog && state.kind === "loaded" && (
-            <EditCpModal
-              dialog={editCpDialog}
-              onCancel={cancelEditCp}
-              onConfirm={confirmEditCp}
-              onChangeField={(field, value) =>
-                editCpController.patch({ [field]: value })
-              }
-            />
-          )}
+        {editBdbDialog && state.kind === "loaded" && (
+          <EditBdbModal
+            dialog={editBdbDialog}
+            onCancel={cancelEditBdb}
+            onConfirm={confirmEditBdb}
+            onChangeField={(field, value) =>
+              editBdbController.patch({ [field]: value })
+            }
+            onToggleIsPfbb={(value) =>
+              editBdbController.patch({ isPfbb: value })
+            }
+          />
+        )}
 
-          {attachmentsDialog && state.kind === "loaded" && (
-            <AttachmentsModal
-              dialog={attachmentsDialog}
-              rows={state.data.attachments.filter(
-                (a) => a.workSpecId === attachmentsDialog.workSpecId,
-              )}
-              onCancel={cancelAttachments}
-              onPickFile={(file) => setAttachmentsPendingFile(file)}
-              onChangeType={(t) => setAttachmentsPendingType(t)}
-              onConfirmAdd={() => void confirmAddAttachment()}
-              onDelete={(id) => void confirmDeleteAttachment(id)}
-              onReplace={(id, file) => void confirmReplaceAttachment(id, file)}
-            />
-          )}
+        {editCpDialog && state.kind === "loaded" && (
+          <EditCpModal
+            dialog={editCpDialog}
+            onCancel={cancelEditCp}
+            onConfirm={confirmEditCp}
+            onChangeField={(field, value) =>
+              editCpController.patch({ [field]: value })
+            }
+          />
+        )}
 
-          {globalAttachmentsDialog && state.kind === "loaded" && (
-            <GlobalAttachmentsModal
-              dialog={globalAttachmentsDialog}
-              rows={state.data.attachments}
-              workSpecs={state.data.workSpecs}
-              contracts={state.data.contracts}
-              effectiveContractCodeFor={(id, orig) =>
-                getEffectiveContractCode(edits, id, orig)
-              }
-              effectiveContractNameFor={(id, orig) =>
-                getEffectiveContractName(edits, id, orig)
-              }
-              effectiveWorkSpecContractFor={(wid, orig) =>
-                getEffectiveWorkSpecContract(edits, wid, orig)
-              }
-              onCancel={cancelGlobalAttachments}
-              onDelete={(id) => void confirmDeleteAttachmentGlobal(id)}
-              onGoToWorkSpec={(wsId) => handleGoToWorkSpecFromGlobal(wsId)}
-              onMove={(id) => handleRequestMoveAttachment(id)}
-            />
-          )}
+        {attachmentsDialog && state.kind === "loaded" && (
+          <AttachmentsModal
+            dialog={attachmentsDialog}
+            rows={state.data.attachments.filter(
+              (a) => a.workSpecId === attachmentsDialog.workSpecId,
+            )}
+            onCancel={cancelAttachments}
+            onPickFile={(file) => setAttachmentsPendingFile(file)}
+            onChangeType={(t) => setAttachmentsPendingType(t)}
+            onConfirmAdd={() => void confirmAddAttachment()}
+            onDelete={(id) => void confirmDeleteAttachment(id)}
+            onReplace={(id, file) => void confirmReplaceAttachment(id, file)}
+          />
+        )}
 
-          {renameAttachmentDialog && state.kind === "loaded" && (
-            <RenameAttachmentModal
-              dialog={renameAttachmentDialog}
-              onCancel={cancelRenameAttachment}
-              onConfirm={() => void confirmRenameAttachment()}
-              onChangeName={(name) => renameAttachmentController.setName(name)}
-            />
-          )}
+        {globalAttachmentsDialog && state.kind === "loaded" && (
+          <GlobalAttachmentsModal
+            dialog={globalAttachmentsDialog}
+            rows={state.data.attachments}
+            workSpecs={state.data.workSpecs}
+            contracts={state.data.contracts}
+            effectiveContractCodeFor={(id, orig) =>
+              getEffectiveContractCode(edits, id, orig)
+            }
+            effectiveContractNameFor={(id, orig) =>
+              getEffectiveContractName(edits, id, orig)
+            }
+            effectiveWorkSpecContractFor={(wid, orig) =>
+              getEffectiveWorkSpecContract(edits, wid, orig)
+            }
+            onCancel={cancelGlobalAttachments}
+            onDelete={(id) => void confirmDeleteAttachmentGlobal(id)}
+            onGoToWorkSpec={(wsId) => handleGoToWorkSpecFromGlobal(wsId)}
+            onMove={(id) => handleRequestMoveAttachment(id)}
+          />
+        )}
 
-          {deleteAttachmentDialog && state.kind === "loaded" && (
-            <ConfirmDeleteAttachmentModal
-              dialog={deleteAttachmentDialog}
-              onCancel={cancelDeleteAttachment}
-              onConfirm={() => void confirmDeleteAttachmentSidebar()}
-            />
-          )}
+        {renameAttachmentDialog && state.kind === "loaded" && (
+          <RenameAttachmentModal
+            dialog={renameAttachmentDialog}
+            onCancel={cancelRenameAttachment}
+            onConfirm={() => void confirmRenameAttachment()}
+            onChangeName={(name) => renameAttachmentController.setName(name)}
+          />
+        )}
 
-          {moveAttachmentDialog && state.kind === "loaded" && (
-            <MoveAttachmentModal
-              dialog={moveAttachmentDialog}
-              allWorkSpecs={state.data.workSpecs}
-              allContracts={state.data.contracts}
-              onCancel={cancelMoveAttachment}
-              onConfirm={() => void confirmMoveAttachment()}
-              onChangeFilter={(filter) =>
-                moveAttachmentController.setFilter(filter)
-              }
-              onChangeTarget={(id) => moveAttachmentController.setTarget(id)}
-            />
-          )}
+        {deleteAttachmentDialog && state.kind === "loaded" && (
+          <ConfirmDeleteAttachmentModal
+            dialog={deleteAttachmentDialog}
+            onCancel={cancelDeleteAttachment}
+            onConfirm={() => void confirmDeleteAttachmentSidebar()}
+          />
+        )}
 
-          {deleteContractDialog && state.kind === "loaded" && (
-            <DeleteContractModal
-              dialog={deleteContractDialog}
-              allContracts={state.data.contracts}
-              workSpecs={state.data.workSpecs}
-              onCancel={cancelDeleteContract}
-              onConfirm={() => void confirmDeleteContract()}
-              onConfirmReassign={() => void confirmReassignAndDelete()}
-              onChangeTarget={(id) => deleteContractController.setTarget(id)}
-            />
-          )}
+        {moveAttachmentDialog && state.kind === "loaded" && (
+          <MoveAttachmentModal
+            dialog={moveAttachmentDialog}
+            allWorkSpecs={state.data.workSpecs}
+            allContracts={state.data.contracts}
+            onCancel={cancelMoveAttachment}
+            onConfirm={() => void confirmMoveAttachment()}
+            onChangeFilter={(filter) =>
+              moveAttachmentController.setFilter(filter)
+            }
+            onChangeTarget={(id) => moveAttachmentController.setTarget(id)}
+          />
+        )}
 
-          {moveWorkSpecDialog && state.kind === "loaded" && (
-            <MoveWorkSpecModal
-              dialog={moveWorkSpecDialog}
-              allContracts={state.data.contracts}
-              onCancel={cancelMoveWorkSpec}
-              onConfirm={confirmMoveWorkSpec}
-              onChangeFilter={(filter) =>
-                moveWorkSpecController.setFilter(filter)
-              }
-              onChangeTarget={(id) => moveWorkSpecController.setTarget(id)}
-            />
-          )}
+        {deleteContractDialog && state.kind === "loaded" && (
+          <DeleteContractModal
+            dialog={deleteContractDialog}
+            allContracts={state.data.contracts}
+            workSpecs={state.data.workSpecs}
+            onCancel={cancelDeleteContract}
+            onConfirm={() => void confirmDeleteContract()}
+            onConfirmReassign={() => void confirmReassignAndDelete()}
+            onChangeTarget={(id) => deleteContractController.setTarget(id)}
+          />
+        )}
 
-          {moveCpDialog && state.kind === "loaded" && (
-            <MoveControlPlanModal
-              dialog={moveCpDialog}
-              allBdbs={state.data.bdbs}
-              allWorkSpecs={state.data.workSpecs}
-              allContracts={state.data.contracts}
-              onCancel={cancelMoveCp}
-              onConfirm={() => void confirmMoveCp()}
-              onChangeFilter={(filter) => moveCpController.setFilter(filter)}
-              onChangeTarget={(id) => moveCpController.setTarget(id)}
-            />
-          )}
+        {moveWorkSpecDialog && state.kind === "loaded" && (
+          <MoveWorkSpecModal
+            dialog={moveWorkSpecDialog}
+            allContracts={state.data.contracts}
+            onCancel={cancelMoveWorkSpec}
+            onConfirm={confirmMoveWorkSpec}
+            onChangeFilter={(filter) =>
+              moveWorkSpecController.setFilter(filter)
+            }
+            onChangeTarget={(id) => moveWorkSpecController.setTarget(id)}
+          />
+        )}
 
-          {/* IMP-API — unified source picker. Mounted only when the
-           *  user clicked the Import icon AND no existing import is
-           *  in flight; once a source is picked we hand off to the
-           *  legacy ImportModal below. */}
-          {importSourceOpen && !importDialog && state.kind === "loaded" && (
-            <ImportSourceModal
-              onPickPaths={handleImportSourcePicked}
-              onClose={() => setImportSourceOpen(false)}
-            />
-          )}
+        {moveCpDialog && state.kind === "loaded" && (
+          <MoveControlPlanModal
+            dialog={moveCpDialog}
+            allBdbs={state.data.bdbs}
+            allWorkSpecs={state.data.workSpecs}
+            allContracts={state.data.contracts}
+            onCancel={cancelMoveCp}
+            onConfirm={() => void confirmMoveCp()}
+            onChangeFilter={(filter) => moveCpController.setFilter(filter)}
+            onChangeTarget={(id) => moveCpController.setTarget(id)}
+          />
+        )}
 
-          {/* Card 239 — "Indsat N afsnit fra …" with Fortryd. */}
-          {workSpecFill.message}
+        {/* IMP-API — unified source picker. Mounted only when the
+         *  user clicked the Import icon AND no existing import is
+         *  in flight; once a source is picked we hand off to the
+         *  legacy ImportModal below. */}
+        {importSourceOpen && !importDialog && state.kind === "loaded" && (
+          <ImportSourceModal
+            onPickPaths={handleImportSourcePicked}
+            onClose={() => setImportSourceOpen(false)}
+          />
+        )}
 
-          {importDialog &&
-            state.kind === "loaded" &&
-            (() => {
-              // Build the view object for the modal. Kept inline and derived
-              // every render so the modal always reflects the latest state +
-              // gates. The helpers (`canCheckImport`, `canImportGate`,
-              // `indexCollisions`) are cheap — no memo needed.
-              const collisionIndex = importDialog.precheck
-                ? indexCollisions(importDialog.precheck)
-                : null;
-              const treeReady = importDialog.tree !== null;
-              const canCheckNow = treeReady
-                ? canCheckImport(importDialog.modalState, importDialog.tree!)
+        {/* Card 239 — "Indsat N afsnit fra …" with Fortryd. */}
+        {workSpecFill.message}
+
+        {importDialog &&
+          state.kind === "loaded" &&
+          (() => {
+            // Build the view object for the modal. Kept inline and derived
+            // every render so the modal always reflects the latest state +
+            // gates. The helpers (`canCheckImport`, `canImportGate`,
+            // `indexCollisions`) are cheap — no memo needed.
+            const collisionIndex = importDialog.precheck
+              ? indexCollisions(importDialog.precheck)
+              : null;
+            const treeReady = importDialog.tree !== null;
+            const canCheckNow = treeReady
+              ? canCheckImport(importDialog.modalState, importDialog.tree!)
+              : false;
+            const canImportNow =
+              treeReady && importDialog.precheck
+                ? canCheckNow &&
+                  canImportGate(importDialog.resolutions, importDialog.precheck)
                 : false;
-              const canImportNow =
-                treeReady && importDialog.precheck
-                  ? canCheckNow &&
-                    canImportGate(
-                      importDialog.resolutions,
-                      importDialog.precheck,
-                    )
-                  : false;
-              const view: ImportDialogView = {
-                sourcePath: importDialog.sourcePath,
-                tree: importDialog.tree,
-                modalState: importDialog.modalState,
-                targetContracts: state.data.contracts,
-                targetWorkAreas: state.data.workSpecs,
-                collisionIndex,
-                resolutions: importDialog.resolutions,
-                busy: importDialog.busy,
-                error: importDialog.error,
-                canCheck: canCheckNow,
-                canImport: canImportNow,
-                successSummary: importDialog.successSummary,
-              };
-              return (
-                <ImportModal
-                  view={view}
-                  onCancel={cancelImport}
-                  onCheck={onImportCheck}
-                  onImport={onImportApply}
-                  onToggleWorkArea={onImportToggleWorkArea}
-                  onToggleBdb={onImportToggleBdb}
-                  onSetLandingContract={onImportSetLandingContract}
-                  onSetLandingWorkArea={onImportSetLandingWorkArea}
-                  onSetWorkAreaResolution={onImportSetWaResolution}
-                  onSetBdbResolution={onImportSetBdbResolution}
-                />
-              );
-            })()}
+            const view: ImportDialogView = {
+              sourcePath: importDialog.sourcePath,
+              tree: importDialog.tree,
+              modalState: importDialog.modalState,
+              targetContracts: state.data.contracts,
+              targetWorkAreas: state.data.workSpecs,
+              collisionIndex,
+              resolutions: importDialog.resolutions,
+              busy: importDialog.busy,
+              error: importDialog.error,
+              canCheck: canCheckNow,
+              canImport: canImportNow,
+              successSummary: importDialog.successSummary,
+            };
+            return (
+              <ImportModal
+                view={view}
+                onCancel={cancelImport}
+                onCheck={onImportCheck}
+                onImport={onImportApply}
+                onToggleWorkArea={onImportToggleWorkArea}
+                onToggleBdb={onImportToggleBdb}
+                onSetLandingContract={onImportSetLandingContract}
+                onSetLandingWorkArea={onImportSetLandingWorkArea}
+                onSetWorkAreaResolution={onImportSetWaResolution}
+                onSetBdbResolution={onImportSetBdbResolution}
+              />
+            );
+          })()}
 
-          {cpOpError && (
-            <div className="drop-error" role="alert">
-              <span className="drop-error__message">{cpOpError}</span>
-              <button
-                type="button"
-                className="drop-error__dismiss"
-                onClick={() => setCpOpError(null)}
-                aria-label={t("common.dismissError")}
-              >
-                ×
-              </button>
-            </div>
-          )}
+        {cpOpError && (
+          <div className="drop-error" role="alert">
+            <span className="drop-error__message">{cpOpError}</span>
+            <button
+              type="button"
+              className="drop-error__dismiss"
+              onClick={() => setCpOpError(null)}
+              aria-label={t("common.dismissError")}
+            >
+              ×
+            </button>
+          </div>
+        )}
 
-          {settingsOpen && (
-            <SettingsDialog
-              onClose={() => {
-                setSettingsOpen(false);
-              }}
-              readerMode={readerMode}
-              onRequestToggleReaderMode={handleRequestToggleReaderMode}
-            />
-          )}
-          {readerModeConfirmOpen && (
-            <ReaderModeConfirmDialog
-              onCancel={() => setReaderModeConfirmOpen(false)}
-              onDiscard={() => {
-                setEdits({});
+        {settingsOpen && (
+          <SettingsDialog
+            onClose={() => {
+              setSettingsOpen(false);
+            }}
+            readerMode={readerMode}
+            onRequestToggleReaderMode={handleRequestToggleReaderMode}
+          />
+        )}
+        {readerModeConfirmOpen && (
+          <ReaderModeConfirmDialog
+            onCancel={() => setReaderModeConfirmOpen(false)}
+            onDiscard={() => {
+              setEdits({});
+              setReaderModeConfirmOpen(false);
+              setReaderMode(true);
+            }}
+            onSave={() => {
+              void (async () => {
+                await save({ force: false });
                 setReaderModeConfirmOpen(false);
                 setReaderMode(true);
-              }}
-              onSave={() => {
-                void (async () => {
-                  await save({ force: false });
-                  setReaderModeConfirmOpen(false);
-                  setReaderMode(true);
-                })();
-              }}
-            />
-          )}
+              })();
+            }}
+          />
+        )}
 
-          {shortcutsOpen && (
-            <ShortcutsCheatSheet onClose={() => setShortcutsOpen(false)} />
-          )}
+        {shortcutsOpen && (
+          <ShortcutsCheatSheet onClose={() => setShortcutsOpen(false)} />
+        )}
 
-          {updateNotice.view.card && (
-            <UpdateReadyCard
-              version={updateNotice.view.version}
-              critical={updateNotice.view.critical}
-              dirty={dirty}
-              onRestart={() => void appUpdater.installNow()}
-              onWait={updateNotice.wait}
-              onSkip={updateNotice.skip}
-            />
-          )}
+        {updateNotice.view.card && (
+          <UpdateReadyCard
+            version={updateNotice.view.version}
+            critical={updateNotice.view.critical}
+            dirty={dirty}
+            onRestart={() => void appUpdater.installNow()}
+            onWait={updateNotice.wait}
+            onSkip={updateNotice.skip}
+          />
+        )}
 
-          {aboutOpen && (
-            <AboutDialog
-              info={appInfo}
-              updater={appUpdater}
-              skippedVersion={updateNotice.skippedVersion}
-              dirty={dirty}
-              onClose={() => setAboutOpen(false)}
-            />
-          )}
+        {aboutOpen && (
+          <AboutDialog
+            info={appInfo}
+            updater={appUpdater}
+            skippedVersion={updateNotice.skippedVersion}
+            dirty={dirty}
+            onClose={() => setAboutOpen(false)}
+          />
+        )}
 
-          {exportOptionsOpen && (
-            <ExportOptionsModal
-              hideMarkKinds={exportController.hideMarkKinds}
-              setHideMarkKinds={exportController.setHideMarkKinds}
-              omitMarkKinds={exportController.omitMarkKinds}
-              setOmitMarkKinds={exportController.setOmitMarkKinds}
-              summarizeOmit={exportController.summarizeOmit}
-              onClose={() => setExportOptionsOpen(false)}
-            />
-          )}
-        </div>
+        {exportOptionsOpen && (
+          <ExportOptionsModal
+            hideMarkKinds={exportController.hideMarkKinds}
+            setHideMarkKinds={exportController.setHideMarkKinds}
+            omitMarkKinds={exportController.omitMarkKinds}
+            setOmitMarkKinds={exportController.setOmitMarkKinds}
+            summarizeOmit={exportController.summarizeOmit}
+            onClose={() => setExportOptionsOpen(false)}
+          />
+        )}
+      </div>
     </ReaderModeProvider>
   );
 }

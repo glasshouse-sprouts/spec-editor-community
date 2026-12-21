@@ -271,81 +271,6 @@ button {
   gap: 10px;
 }
 
-/* MAPI7 — license status pill in the top header. Sits right next
- *  to the project title. Three flavors:
- *    - .license-pill--ok      green, small, fades after a moment
- *    - .license-pill--warn    amber, sticky until dismissed
- *    - .license-pill--error   red, sticky until dismissed
- *  Task 79: clicking a warn/error pill explains the state — either
- *  the license dialog or the sign-in dialog, depending on which of
- *  the four states it is. It no longer dismisses for the session. */
-.license-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 2px 8px;
-  border-radius: 10px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
-  background: transparent;
-  cursor: default;
-  white-space: nowrap;
-}
-button.license-pill {
-  cursor: pointer;
-}
-.license-pill--ok {
-  color: #166534; /* green-800 */
-  background: #dcfce7; /* green-100 */
-  border-color: #86efac; /* green-300 */
-  animation: license-pill-fade-in 0.18s ease-out;
-}
-/* Task 79 — the "everything is fine" state after the label has faded.
- * Shrunk to a dot so it stays available without taking up toolbar
- * space. Still a button: clicking it says so in words.
- *
- * Task 99 — the dot needs its OWN fill, not the pill's. The pill's
- * `#dcfce7` is a faint wash behind dark green TEXT, and the text is
- * what carries the colour signal. With the text gone there is nothing
- * left to carry it, and a near-white dot on the cream header
- * (`--c-bg-elev`, #f0eee6) is all but invisible. So: the app's accent
- * green as the fill, with a darker edge to separate it from the
- * cream. `.license-pill--ok` is untouched - it is correct as a pill. */
-.license-pill--dot {
-  width: 10px;
-  height: 10px;
-  padding: 0;
-  border-radius: 50%;
-  animation: none;
-  background: var(--c-accent); /* #65b144 */
-  border-color: #4e8b34; /* one step darker than the fill */
-}
-.license-pill--warn {
-  color: #92400e; /* amber-800 */
-  background: #fef3c7; /* amber-100 */
-  border-color: #fcd34d; /* amber-300 */
-}
-.license-pill--error {
-  color: #991b1b; /* red-800 */
-  background: #fee2e2; /* red-100 */
-  border-color: #fca5a5; /* red-300 */
-}
-button.license-pill--warn:hover,
-button.license-pill--error:hover {
-  filter: brightness(0.97);
-}
-@keyframes license-pill-fade-in {
-  from {
-    opacity: 0;
-    transform: translateY(-2px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
 /* Card 212 — "update ready" on Windows (approved mockup, variant B).
  *  .update-card   the card in the bottom-right corner. Not a dialog:
  *                 no backdrop, takes no focus, sits below modals
@@ -478,51 +403,6 @@ button.license-pill--error:hover {
   color: #92400e; /* amber-800, as .license-pill--warn */
   background: #fef3c7; /* amber-100 */
   border-color: #fcd34d; /* amber-300 */
-}
-
-/* Slice "Version compare" — banner shown beneath the top header
- * whenever a Version reference file is loaded. Subtle stripe so it
- * doesn't compete with the spec content but the user can always see
- * "this app is in compare mode". The clear button lives on the right.
- */
-.reference-banner {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 14px;
-  background: rgba(20, 110, 220, 0.08);
-  border-bottom: 1px solid rgba(20, 110, 220, 0.18);
-  font-size: 12px;
-  flex-shrink: 0;
-}
-.reference-banner__label {
-  font-weight: 600;
-  opacity: 0.85;
-}
-.reference-banner__name {
-  font-family: ui-monospace, "SF Mono", Menlo, monospace;
-  font-size: 11.5px;
-}
-.reference-banner__project {
-  opacity: 0.7;
-}
-.reference-banner__clear {
-  margin-left: auto;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: 4px;
-  cursor: pointer;
-  color: inherit;
-  opacity: 0.75;
-}
-.reference-banner__clear:hover {
-  background: rgba(0, 0, 0, 0.06);
-  opacity: 1;
 }
 
 /* RELOAD-2 — banner shown when the open file was changed on disk by
@@ -674,76 +554,6 @@ button.license-pill--error:hover {
   font-weight: 600;
   margin: 10px 0 6px;
 }
-
-/* RELEASE-A6 — Glasshouse sign-in dialog. */
-.glasshouse-signin__form {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 6px;
-}
-.glasshouse-signin__field {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 13px;
-}
-.glasshouse-signin__field input {
-  padding: 6px 8px;
-  border: 1px solid var(--c-border);
-  border-radius: 4px;
-  font: inherit;
-  background: var(--c-bg);
-  color: var(--c-text);
-}
-.glasshouse-signin__field input:focus {
-  outline: 2px solid var(--c-border-strong);
-  outline-offset: -1px;
-}
-.glasshouse-signin__field input:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-.glasshouse-signin__error {
-  margin: 0;
-  padding: 6px 10px;
-  border-radius: 4px;
-  background: #fee2e2;
-  color: #991b1b;
-  font-size: 12px;
-}
-/* RELEASE-A-SIGNUP — "Create account" link, deliberately secondary
- *  to the Sign in button: most users signing in already have one. */
-.glasshouse-signin__signup {
-  margin: 4px 0 0;
-  text-align: center;
-  font-size: 12px;
-}
-.glasshouse-signin__signup a {
-  color: var(--c-text-muted);
-}
-/* RELEASE-A-SIGNUP — waiting state ("check your email") after an
- *  unconfirmed 401. */
-.glasshouse-signin__waiting {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-top: 6px;
-}
-.glasshouse-signin__waiting-email {
-  margin: -6px 0 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--c-text-muted);
-}
-/* RELEASE-A-UX2 — inline "Sign in" button in the reference panel
- *  when the panel can't load content because no one's signed in. */
-.ref-panel__no-config {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-}
 .merge-modal__no-conflicts {
   font-size: 13px;
   opacity: 0.8;
@@ -857,58 +667,6 @@ button.license-pill--error:hover {
  * list above it. */
 .merge-modal .modal__actions {
   margin-top: 16px;
-}
-
-/* Slice "Version compare" — Git-compare icon button shows a green
- * active state when a Version reference is loaded. Tied to the
- * `is-reference-loaded` modifier rather than the generic `is-on`
- * class print-toggle uses, so the two stay visually distinct.
- */
-.btn-icon.is-reference-loaded {
-  background: rgba(22, 163, 74, 0.12);
-  border-color: rgba(22, 163, 74, 0.55);
-  color: #16a34a;
-}
-.btn-icon.is-reference-loaded:hover {
-  background: rgba(22, 163, 74, 0.18);
-}
-
-/* Slice "Version compare" — Revisions tab spec headers + the
- * single-line "whole spec added/deleted" row.
- */
-.revisions-spec-header {
-  font-size: 0.95rem;
-  font-weight: 600;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.12);
-  padding-bottom: 0.25rem;
-  margin: 0.75rem 0 0.5rem;
-  display: flex;
-  align-items: baseline;
-  gap: 0.25rem;
-  flex-wrap: wrap;
-}
-.revisions-spec-header__parent {
-  opacity: 0.6;
-  font-weight: 400;
-  font-size: 0.875rem;
-}
-.revisions-spec-header__count {
-  margin-left: 0.25rem;
-  opacity: 0.6;
-  font-weight: 400;
-  font-size: 0.8125rem;
-}
-.revisions-wholespec {
-  padding: 0.375rem 0.5rem;
-  background: rgba(0, 0, 0, 0.02);
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  font-size: 0.875rem;
-}
-.revisions-filter:focus {
-  outline: 2px solid rgba(20, 110, 220, 0.4);
-  outline-offset: 1px;
 }
 
 /* Slice "Version compare" — Settings dialog "diff formatting" rows.
@@ -3460,89 +3218,6 @@ button.counter--clickable:focus-visible {
   min-height: 0; /* lets the body scroll independently */
 }
 
-.ref-panel__body {
-  flex: 1;
-  overflow-y: auto;
-  /* Match the spec-content rule: a bit more room on the left than the
-   * right so labels line up visually with the spec numbers across the
-   * pane divider. */
-  padding: 16px 18px 16px 27px;
-}
-
-.ref-panel__view {
-  font-size: 13px;
-  line-height: 1.5;
-}
-
-.ref-panel__title {
-  margin: 0 0 12px;
-  font-size: 14px;
-}
-
-.ref-panel__row {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  margin-bottom: 10px;
-}
-
-.ref-panel__label {
-  font-size: 11px;
-  color: var(--c-text-muted);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.ref-panel__value {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-  font-size: 11px;
-  word-break: break-all;
-}
-
-.ref-panel__value--empty {
-  color: var(--c-text-muted);
-  font-style: italic;
-}
-
-.ref-panel__hint {
-  color: var(--c-text-muted);
-  font-size: 12px;
-  font-style: italic;
-  margin: 14px 0 0;
-}
-
-/* Task 155 - the fiksdato line above the reference list ("Dato:
- * 2024-11-20 (fra projektet)"). Deliberately NOT a hint: it is a
- * fact about the list below it, not advice, so it sits upright and
- * tight under the title instead of being italic and pushed down. */
-.ref-panel__meta {
-  color: var(--c-text-muted);
-  font-size: 12px;
-  margin: 4px 0 0;
-}
-
-/* MAPI5 — Reference panel state messages for the Molio Basis /
- * Instruction sub-tabs. Yellow for "user needs to do something"
- * (no key, no email, no license); red for outright errors
- * (auth-failed, network/HTTP errors). Both override the muted
- * grey of the base hint so the user actually notices them. */
-.ref-panel__hint--warn {
-  color: #92400e; /* amber-800 */
-  background: #fffbeb; /* amber-50 */
-  border-left: 3px solid #f59e0b; /* amber-500 */
-  padding: 8px 10px;
-  font-style: normal;
-  border-radius: 2px;
-}
-.ref-panel__hint--error {
-  color: #991b1b; /* red-800 */
-  background: #fef2f2; /* red-50 */
-  border-left: 3px solid #dc2626; /* red-600 */
-  padding: 8px 10px;
-  font-style: normal;
-  border-radius: 2px;
-}
-
 /* ---------- Aligned view (BDB vs parent work area) ----------
  *
  * `.aligned` is the single shared scroll container for aligned mode — it
@@ -4041,13 +3716,6 @@ button.counter--clickable:focus-visible {
   white-space: nowrap;
   min-width: 0;
   flex: 1 1 auto;
-}
-
-/* CP-API — "Default Control plan" button at the top-right of the
- *  CP screen header. Pushed to the right by the title's flex-grow. */
-.cp-view__default-cp-button {
-  flex-shrink: 0;
-  margin-left: auto;
 }
 
 .cp-view__title code {
@@ -5967,20 +5635,6 @@ button.counter--clickable:focus-visible {
   color: var(--c-text-muted);
   font-size: 13px;
 }
-.import-source-modal__hint--warn {
-  color: #92400e;
-  background: #fffbeb;
-  border-left: 3px solid #f59e0b;
-  padding: 12px 14px;
-  border-radius: 2px;
-}
-.import-source-modal__hint--error {
-  color: #991b1b;
-  background: #fef2f2;
-  border-left: 3px solid #dc2626;
-  padding: 12px 14px;
-  border-radius: 2px;
-}
 .import-source-modal__error {
   margin-top: 8px;
   color: #991b1b;
@@ -6010,167 +5664,6 @@ button.counter--clickable:focus-visible {
 .import-source-modal__dropzone--hover {
   border-color: var(--c-accent, #2563eb);
   background: rgba(37, 99, 235, 0.04);
-}
-.import-source-modal__browse-tab {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  height: 100%;
-}
-.import-source-modal__browse-controls {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-}
-.import-source-modal__filter {
-  flex: 1 1 auto;
-  padding: 8px 12px;
-  border: 1px solid var(--border-color, #d0d7de);
-  border-radius: 4px;
-  font-size: 13px;
-}
-.import-source-modal__newest-toggle {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  font-size: 13px;
-  color: var(--c-text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-.import-source-modal__list {
-  flex: 1 1 auto;
-  overflow: auto;
-  border: 1px solid var(--border-color, #d0d7de);
-  border-radius: 4px;
-}
-.import-source-modal__table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 12px;
-}
-.import-source-modal__table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--c-surface-alt, #f6f8fa);
-  border-bottom: 1px solid var(--border-color, #d0d7de);
-  padding: 6px 10px;
-  text-align: left;
-  z-index: 1;
-}
-.import-source-modal__table tbody tr {
-  cursor: pointer;
-}
-.import-source-modal__table tbody tr:hover {
-  background: var(--c-surface-alt, #f6f8fa);
-}
-.import-source-modal__table tbody td {
-  padding: 4px 10px;
-  border-bottom: 1px solid var(--border-color-faint, #eaeef2);
-}
-.import-source-modal__row--selected {
-  background: rgba(37, 99, 235, 0.08);
-}
-.import-source-modal__row--selected:hover {
-  background: rgba(37, 99, 235, 0.12);
-}
-.import-source-modal__browse-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-}
-.import-source-modal__count {
-  font-size: 13px;
-  color: var(--c-text-muted);
-}
-
-/* CP-API — Default Control Plan modal.
- * Sized to 95% × 90% of the viewport (revised 2026-04-27 from
- * 80%×80% to give the 11-column CP table more horizontal room),
- * with a scrollable body that holds the read-only CP table. The
- * header stays pinned. */
-.default-cp-modal {
-  width: 95vw;
-  height: 90vh;
-  background: var(--c-surface, #fff);
-  border-radius: 8px;
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-.default-cp-modal__header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border-color, #d0d7de);
-  flex-shrink: 0;
-}
-.default-cp-modal__title {
-  margin: 0;
-  font-size: 1rem;
-  font-weight: 600;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1 1 auto;
-}
-.default-cp-modal__body {
-  flex: 1 1 auto;
-  overflow: auto;
-  padding: 0;
-}
-.default-cp-modal__hint {
-  margin: 24px;
-  color: var(--c-text-muted);
-  font-size: 13px;
-}
-.default-cp-modal__hint--warn {
-  color: #92400e;
-  background: #fffbeb;
-  border-left: 3px solid #f59e0b;
-  padding: 12px 14px;
-  border-radius: 2px;
-}
-.default-cp-modal__hint--error {
-  color: #991b1b;
-  background: #fef2f2;
-  border-left: 3px solid #dc2626;
-  padding: 12px 14px;
-  border-radius: 2px;
-}
-.default-cp-modal__table {
-  border-collapse: collapse;
-  font-size: 12px;
-  width: max-content;
-}
-.default-cp-modal__table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--c-surface-alt, #f6f8fa);
-  border-bottom: 1px solid var(--border-color, #d0d7de);
-  padding: 6px 8px;
-  text-align: left;
-  font-weight: 600;
-  z-index: 2;
-}
-.default-cp-modal__group td {
-  background: var(--c-surface-alt, #f6f8fa);
-  padding: 8px;
-  border-bottom: 1px solid var(--border-color, #d0d7de);
-}
-.default-cp-modal__row td {
-  padding: 6px 8px;
-  border-bottom: 1px solid var(--border-color-faint, #eaeef2);
-  vertical-align: top;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 320px;
 }
 
 /* Slice 10L.7 — compact square icon-buttons used inside tables
@@ -7068,54 +6561,18 @@ button.counter--clickable:focus-visible {
   gap: 6px;
 }
 
-.empty-ws__intro p,
-.empty-ws__lead {
+.empty-ws__intro p {
   margin: 0;
   line-height: 1.5;
   color: var(--c-text-muted);
 }
 
-.empty-ws__molio {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.empty-ws__choice {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  padding: 14px 20px;
-  border: 1px solid var(--c-border);
-  border-radius: 8px;
-}
-
-.empty-ws__choice--recommended {
-  padding: 18px 20px;
-  background: var(--c-accent-soft);
-  border-color: var(--c-accent);
-}
-
-.empty-ws__choice-text,
 .empty-ws__drop-text {
   flex: 1;
   display: flex;
   flex-direction: column;
   gap: 4px;
   min-width: 0;
-}
-
-.empty-ws__badge {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--c-accent-strong);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.empty-ws__choice-title {
-  font-size: 15px;
-  font-weight: 600;
 }
 
 .empty-ws__muted {
@@ -7137,18 +6594,6 @@ button.counter--clickable:focus-visible {
 
 .empty-ws__button:hover:not(:disabled) {
   background: var(--c-hover);
-}
-
-.empty-ws__button--primary {
-  font-weight: 600;
-  color: #fff;
-  background: var(--c-accent-strong);
-  border-color: var(--c-accent-strong);
-}
-
-.empty-ws__button--primary:hover:not(:disabled) {
-  background: var(--c-accent-strong);
-  filter: brightness(0.92);
 }
 
 .empty-ws__button:disabled {
@@ -7217,7 +6662,6 @@ button.counter--clickable:focus-visible {
   list-style: none;
 }
 
-.empty-ws__access,
 .empty-ws__error {
   margin: 0;
   font-size: 13px;
@@ -7510,20 +6954,4 @@ button.counter--clickable:focus-visible {
 }
 .search__more:hover {
   text-decoration: underline;
-}
-
-/* Card 222 — the "Log ind hos Molio" dialog: "Husk mig" (card 250) and
-   the note under it. */
-.molio-login__remember {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 4px 0 0;
-  font-size: 13px;
-}
-
-.molio-login__note {
-  margin: 4px 0 0;
-  color: var(--c-text-muted);
-  font-size: 12px;
 }

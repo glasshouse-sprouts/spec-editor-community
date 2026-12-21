@@ -54,8 +54,6 @@ import {
   type GetDeleteImpactResult,
   type ReadFillSectionsRequest,
   type ReadFillSectionsResult,
-  type FetchMolioStandardRequest,
-  type FetchMolioStandardResult,
   type ImportApplyRequest,
   type ImportApplyResult,
   type ImportPrecheckRequest,
@@ -68,39 +66,12 @@ import {
   type RenameAttachmentRequest,
   type RenameAttachmentResult,
   type CreateEmptyProjectResult,
-  type DownloadMolioFileRequest,
-  type DownloadMolioFileResult,
-  type LicenseStatus,
-  type GetMolioControlPlanRequest,
-  type GetMolioControlPlanResult,
-  type GetMolioReferenceRequest,
-  type GetMolioReferenceResult,
-  type GetMolioReferencelistRequest,
-  type GetMolioReferencelistResult,
-  type ListMolioFilesResult,
-  type McpBuildDocxRequest,
-  type McpBuildDocxReply,
-  type McpBuildPdfsRequest,
-  type McpBuildPdfsReply,
-  type McpSetActiveFileRequest,
-  type McpSetActiveFileReply,
-  type MolioConfigView,
   type MoveAttachmentRequest,
   type MoveAttachmentResult,
   type OpenAttachmentRequest,
   type OpenAttachmentResult,
   type ReadAttachmentBytesRequest,
   type ReadAttachmentBytesResult,
-  type SetMolioConfigRequest,
-  type TestMolioConnectionRequest,
-  type TestMolioConnectionResult,
-  type MolioAccountView,
-  type MolioLoginRequest,
-  type MolioLoginResult,
-  type GlasshouseSignInRequest,
-  type GlasshouseSignInResult,
-  type GlasshouseSessionStatus,
-  type GlasshouseBrowserSignInResult,
   type SaveFileAsRequest,
   type SaveFileAsResult,
   type SaveFileRequest,
@@ -384,16 +355,6 @@ const bridge: MolioBridge = {
       ipcRenderer.removeListener(Channels.menuAction, listener);
     };
   },
-  // Task 71 — the `glasshousespec://signed-up` deep link. No payload:
-  // main only ever signals THAT it happened, never anything from the
-  // URL. See main/glasshouseDeepLink.ts.
-  onGlasshouseSignedUp: (callback: () => void) => {
-    const listener = (): void => callback();
-    ipcRenderer.on(Channels.glasshouseSignedUpDeepLink, listener);
-    return () => {
-      ipcRenderer.removeListener(Channels.glasshouseSignedUpDeepLink, listener);
-    };
-  },
   // RELOAD-2 — point the main-process file watcher at the open file.
   // Fire-and-forget; re-sent on every open / save / reload.
   watchActiveFile: (path: string | null, mtimeMs: number) => {
@@ -408,132 +369,16 @@ const bridge: MolioBridge = {
       ipcRenderer.removeListener(Channels.fileChangedOnDisk, listener);
     };
   },
-  // EXP-MCP slice: subscribe to "build PDFs" requests from main.
-  // The renderer runs the existing PDF build pipeline and replies via
-  // `sendMcpBuildPdfsReply`. See main/mcpRequestRenderer.ts for the
-  // server side of this handshake.
-  onMcpBuildPdfsRequest: (callback: (req: McpBuildPdfsRequest) => void) => {
-    const listener = (_e: unknown, req: McpBuildPdfsRequest): void =>
-      callback(req);
-    ipcRenderer.on(Channels.mcpBuildPdfsRequest, listener);
-    return () => {
-      ipcRenderer.removeListener(Channels.mcpBuildPdfsRequest, listener);
-    };
-  },
-  sendMcpBuildPdfsReply: (reply: McpBuildPdfsReply) => {
-    ipcRenderer.send(Channels.mcpBuildPdfsReply, reply);
-  },
-  onMcpBuildDocxRequest: (callback: (req: McpBuildDocxRequest) => void) => {
-    const listener = (_e: unknown, req: McpBuildDocxRequest): void =>
-      callback(req);
-    ipcRenderer.on(Channels.mcpBuildDocxRequest, listener);
-    return () => {
-      ipcRenderer.removeListener(Channels.mcpBuildDocxRequest, listener);
-    };
-  },
-  sendMcpBuildDocxReply: (reply: McpBuildDocxReply) => {
-    ipcRenderer.send(Channels.mcpBuildDocxReply, reply);
-  },
-  // EXP-MCP slice: subscribe to "set active file" requests from main.
-  onMcpSetActiveFileRequest: (
-    callback: (req: McpSetActiveFileRequest) => void,
-  ) => {
-    const listener = (_e: unknown, req: McpSetActiveFileRequest): void =>
-      callback(req);
-    ipcRenderer.on(Channels.mcpSetActiveFileRequest, listener);
-    return () => {
-      ipcRenderer.removeListener(Channels.mcpSetActiveFileRequest, listener);
-    };
-  },
-  sendMcpSetActiveFileReply: (reply: McpSetActiveFileReply) => {
-    ipcRenderer.send(Channels.mcpSetActiveFileReply, reply);
-  },
   platform:
     process.platform === "darwin"
       ? "darwin"
       : process.platform === "win32"
         ? "win32"
         : "linux",
-  // Molio API config (Phase 7.5 — MAPI3). Renderer never sees the
-  // actual subscription keys; main returns a redacted view.
-  getMolioConfig: () =>
-    ipcRenderer.invoke(Channels.getMolioConfig) as Promise<MolioConfigView>,
-  setMolioConfig: (req: SetMolioConfigRequest) =>
-    ipcRenderer.invoke(
-      Channels.setMolioConfig,
-      req,
-    ) as Promise<MolioConfigView>,
-  testMolioConnection: (req: TestMolioConnectionRequest) =>
-    ipcRenderer.invoke(
-      Channels.testMolioConnection,
-      req,
-    ) as Promise<TestMolioConnectionResult>,
-  // Card 222 — the Molio login for the licence check. The token stays
-  // in main; only the outcome comes back.
-  molioLogin: (req: MolioLoginRequest) =>
-    ipcRenderer.invoke(Channels.molioLogin, req) as Promise<MolioLoginResult>,
-  molioLogout: () => ipcRenderer.invoke(Channels.molioLogout) as Promise<void>,
-  getMolioAccount: () =>
-    ipcRenderer.invoke(Channels.getMolioAccount) as Promise<MolioAccountView>,
-  // Card 250 — "Husk mig" off.
-  molioStopRemembering: () =>
-    ipcRenderer.invoke(
-      Channels.molioStopRemembering,
-    ) as Promise<MolioAccountView>,
-  // RELEASE-A5 — Glasshouse sign-in / sign-out / session status.
-  glasshouseSignIn: (req: GlasshouseSignInRequest) =>
-    ipcRenderer.invoke(
-      Channels.glasshouseSignIn,
-      req,
-    ) as Promise<GlasshouseSignInResult>,
-  glasshouseSignOut: () =>
-    ipcRenderer.invoke(Channels.glasshouseSignOut) as Promise<MolioConfigView>,
-  glasshouseSessionStatus: () =>
-    ipcRenderer.invoke(
-      Channels.glasshouseSessionStatus,
-    ) as Promise<GlasshouseSessionStatus>,
-  // Card 250 — Glasshouse sign-in in the browser (OAuth).
-  glasshouseBrowserSignIn: () =>
-    ipcRenderer.invoke(
-      Channels.glasshouseBrowserSignIn,
-    ) as Promise<GlasshouseBrowserSignInResult>,
-  glasshouseBrowserSignInCancel: () =>
-    ipcRenderer.invoke(Channels.glasshouseBrowserSignInCancel) as Promise<void>,
-  getMolioReference: (req: GetMolioReferenceRequest) =>
-    ipcRenderer.invoke(
-      Channels.getMolioReference,
-      req,
-    ) as Promise<GetMolioReferenceResult>,
-  getMolioReferencelist: (req: GetMolioReferencelistRequest) =>
-    ipcRenderer.invoke(
-      Channels.getMolioReferencelist,
-      req,
-    ) as Promise<GetMolioReferencelistResult>,
-  getMolioControlPlan: (req: GetMolioControlPlanRequest) =>
-    ipcRenderer.invoke(
-      Channels.getMolioControlPlan,
-      req,
-    ) as Promise<GetMolioControlPlanResult>,
-  listMolioFiles: () =>
-    ipcRenderer.invoke(
-      Channels.listMolioFiles,
-    ) as Promise<ListMolioFilesResult>,
-  downloadMolioFile: (req: DownloadMolioFileRequest) =>
-    ipcRenderer.invoke(
-      Channels.downloadMolioFile,
-      req,
-    ) as Promise<DownloadMolioFileResult>,
-  fetchMolioStandard: (req: FetchMolioStandardRequest) =>
-    ipcRenderer.invoke(
-      Channels.fetchMolioStandard,
-      req,
-    ) as Promise<FetchMolioStandardResult>,
   createEmptyProject: () =>
     ipcRenderer.invoke(
       Channels.createEmptyProject,
     ) as Promise<CreateEmptyProjectResult>,
-  getLicenseStatus: () =>
-    ipcRenderer.invoke(Channels.getLicenseStatus) as Promise<LicenseStatus>,
   // Community edition: the MCP server path bridge is removed.
   // PREFS — renderer-prefs storage. The `initial` snapshot is fetched
   // synchronously at preload time (BEFORE the renderer code runs) so
