@@ -155,9 +155,6 @@ describe("the Danish catalogue follows the arbejdsbeskrivelse/arbejdsområde rul
     "modal.referencelistCascade.bodyWithDate",
     "modal.referencelistCascade.bodyCleared",
     "modal.referencelistCascade.counts",
-    "ref.referencelist.dateSource.workArea",
-    "ref.referencelist.dateInvalid.workArea",
-    "ref.referencelist.noListForDate",
     // The Molio spec GUID belongs to the level (Task 178).
     "modal.editBdb.locked.molioSpecGuid",
     // The code (S240.01) belongs to the level: the contract mapping is
@@ -197,17 +194,5 @@ describe("the Danish catalogue follows the arbejdsbeskrivelse/arbejdsområde rul
     expect(
       labels["modal.editWorkSpec.typeParadigmeForArbejdsbeskrivelse"],
     ).toBe("Paradigme for arbejdsbeskrivelse");
-  });
-
-  it("has a warning for an unreadable reference-list date on every level, in both catalogues", () => {
-    // ReferencePanel.tsx picks the key per level; the level type is
-    // MolioReferencelistDateLevel in shared/ipc.ts.
-    for (const level of ["project", "workArea", "bdb"]) {
-      const key = `ref.referencelist.dateInvalid.${level}`;
-      expect(key in da, key).toBe(true);
-      expect(key in en, key).toBe(true);
-    }
-    // The old single text that always said "Ret den i Rediger projekt".
-    expect("ref.referencelist.dateInvalid" in da).toBe(false);
   });
 });

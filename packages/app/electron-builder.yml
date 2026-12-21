@@ -37,10 +37,8 @@ productName: Spec Editor Community
 
 # Where updates come from - Community edition.
 #
-# Written here by scripts/strip-community-files.sh, replacing the
-# Glasshouse block, which points at the 3dbyggeri release bucket. A
-# Community build must never be able to update itself onto the
-# other edition, and this is where that is decided.
+# A Community build must never be able to update itself onto the
+# other edition's release feed, and this is where that is decided.
 #
 # GitHub Releases rather than our own bucket, on purpose: an app
 # that fetched updates from a private bucket would phone home to
@@ -74,9 +72,8 @@ publish:
 
 # Installer filenames - Community edition.
 #
-# Written here by scripts/strip-community-files.sh, replacing the
-# shared line, which derives the filename from the product name.
-# This edition's product name contains spaces, and a space in an
+# Not derived from the product name: this edition's product name
+# contains spaces, and a space in an
 # artifact filename becomes %20 in every URL on GitHub Releases and
 # in the update feed - permanently, because the feed points at these
 # exact filenames and a released file cannot be renamed.
@@ -153,7 +150,6 @@ fileAssociations:
     description: Molio 2.0 specification file
     role: Editor
     icon: build/icon
-
 
 mac:
   category: public.app-category.productivity
